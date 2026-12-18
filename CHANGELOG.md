@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.6](https://github.com/JeffResc/AuthStep/compare/authstep-v0.1.5...authstep-v0.1.6) (2026-12-18)
+
+
+### Miscellaneous
+
+* **deps:** update go-toolchain ([9317c29](https://github.com/JeffResc/AuthStep/commit/9317c29048d6f09b91860802d3b6ab1e49d1db30))
+* **deps:** update go-toolchain ([02b6b14](https://github.com/JeffResc/AuthStep/commit/02b6b14e5597a61f7b1649d3ac3b03a92283ae6c))
+* **renovate:** automerge non-major updates once CI passes ([9838662](https://github.com/JeffResc/AuthStep/commit/9838662e5a02ad7d7be9f1fe610cd976f52b0b7c))
+* **renovate:** automerge non-major updates once CI passes ([350c0b9](https://github.com/JeffResc/AuthStep/commit/350c0b9050a1e6c611c801e0cd5d4f31a646c5ad))
+
 ## [0.1.5](https://github.com/JeffResc/AuthStep/compare/authstep-v0.1.4...authstep-v0.1.5) (2026-11-13)
 
 
