@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/coreos/go-oidc/v3 v3.21.0
 	github.com/go-jose/go-jose/v4 v4.1.9
-	github.com/smallstep/pkcs7 v0.2.3
+	github.com/smallstep/pkcs7 v0.3.0
 	go.step.sm/crypto v0.96.1
 	golang.org/x/oauth2 v0.38.0
 	howett.net/plist v1.0.1
