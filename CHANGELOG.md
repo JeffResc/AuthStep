@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.1.6](https://github.com/JeffResc/AuthStep/compare/authstep-v0.1.5...authstep-v0.1.6) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/coreos/go-oidc/v3 to v3.22.0 ([#55](https://github.com/JeffResc/AuthStep/issues/55)) ([3b9b7b0](https://github.com/JeffResc/AuthStep/commit/3b9b7b037cc431b9b81c7fabe7b6af6cb7327b29))
+* **deps:** update module github.com/smallstep/pkcs7 to v0.3.0 ([07b8c03](https://github.com/JeffResc/AuthStep/commit/07b8c03009145ddd4f8801de831e815f52acc217))
+* **deps:** update module github.com/smallstep/pkcs7 to v0.3.0 ([779bf0b](https://github.com/JeffResc/AuthStep/commit/779bf0bac1f0612904b5dca6f8fa93a75b672a0b))
+* **deps:** update module go.step.sm/crypto to v0.96.1 ([b9039f5](https://github.com/JeffResc/AuthStep/commit/b9039f5bdf55d62814b4c990bfbd37a5fac579cb))
+* **deps:** update module go.step.sm/crypto to v0.96.1 ([c9b4a6b](https://github.com/JeffResc/AuthStep/commit/c9b4a6b007717329295bffe9e4b5c3396a68de92))
+
+
+### Miscellaneous
+
+* **deps:** update actions/setup-go digest to d8cbb80 ([#50](https://github.com/JeffResc/AuthStep/issues/50)) ([b7f05a2](https://github.com/JeffResc/AuthStep/commit/b7f05a28d2e4c23114b0815f70e090f322b1f85f))
+* **deps:** update actions/setup-node digest to 8fccf15 ([#53](https://github.com/JeffResc/AuthStep/issues/53)) ([d580bae](https://github.com/JeffResc/AuthStep/commit/d580bae64f9bd08c5989325cb757a5026279eaed))
+* **deps:** update codecov/codecov-action digest to 84b9289 ([#66](https://github.com/JeffResc/AuthStep/issues/66)) ([05d9e8a](https://github.com/JeffResc/AuthStep/commit/05d9e8a70c4347aa96859f26af0ee11444ab3edf))
+* **deps:** update dependency helm to v4.3.3 ([#56](https://github.com/JeffResc/AuthStep/issues/56)) ([8b9578e](https://github.com/JeffResc/AuthStep/commit/8b9578eef7f567f2d2f95ee92dbd6384192274e5))
+* **deps:** update go-toolchain ([9317c29](https://github.com/JeffResc/AuthStep/commit/9317c29048d6f09b91860802d3b6ab1e49d1db30))
+* **deps:** update go-toolchain ([02b6b14](https://github.com/JeffResc/AuthStep/commit/02b6b14e5597a61f7b1649d3ac3b03a92283ae6c))
+* **deps:** update golangci/golangci-lint-action action to v10 ([9bd3b5e](https://github.com/JeffResc/AuthStep/commit/9bd3b5e1ddff3f35cf0d688d56b2d74d82ed3d8b))
+* **deps:** update golangci/golangci-lint-action action to v10 ([b7ff711](https://github.com/JeffResc/AuthStep/commit/b7ff711c84a588acb9d016c106edcad8adcaa8b1))
+* **deps:** update googleapis/release-please-action digest to 27f1e90 ([#64](https://github.com/JeffResc/AuthStep/issues/64)) ([7e92ee6](https://github.com/JeffResc/AuthStep/commit/7e92ee6cd0c482c8a92a35f7f692b92c6607d762))
+* **deps:** update googleapis/release-please-action digest to 551209b ([85c993c](https://github.com/JeffResc/AuthStep/commit/85c993c35f54c9cc092a50433fb257a2fa7f2fcf))
+* **deps:** update googleapis/release-please-action digest to 551209b ([5c6e41d](https://github.com/JeffResc/AuthStep/commit/5c6e41d1ad42eb60aee6d1b9dc2b50ba515acf75))
+* **deps:** update helm release step-certificates to v1.31.0 ([#60](https://github.com/JeffResc/AuthStep/issues/60)) ([da95c69](https://github.com/JeffResc/AuthStep/commit/da95c6959a0ad201cfcda20ed0b1a950b6be704d))
+* **deps:** update litestream/litestream docker tag to v0.5.21 ([2336ba1](https://github.com/JeffResc/AuthStep/commit/2336ba16e23bce12319e0d61269333ab9d7c0ddc))
+* **deps:** update litestream/litestream docker tag to v0.5.21 ([ba7a2d8](https://github.com/JeffResc/AuthStep/commit/ba7a2d8ac02660620e1790990cfa85d3020a4be7))
+* go mod tidy ([f40fdea](https://github.com/JeffResc/AuthStep/commit/f40fdea5024fb82c12c23f8331071a8e11a8cbc2))
+* **renovate:** automerge non-major updates once CI passes ([9838662](https://github.com/JeffResc/AuthStep/commit/9838662e5a02ad7d7be9f1fe610cd976f52b0b7c))
+* **renovate:** automerge non-major updates once CI passes ([350c0b9](https://github.com/JeffResc/AuthStep/commit/350c0b9050a1e6c611c801e0cd5d4f31a646c5ad))
+* **renovate:** copy the automerge rules in instead of extending nix-common ([044069d](https://github.com/JeffResc/AuthStep/commit/044069d37404d7953818779899362d23fa2abf7c))
+* **renovate:** copy the automerge rules in instead of extending nix-common ([4ca3f8c](https://github.com/JeffResc/AuthStep/commit/4ca3f8c9d6efcb7e6f9ebd32df65ca9ea9784fc7))
+
 ## [0.1.5](https://github.com/JeffResc/AuthStep/compare/authstep-v0.1.4...authstep-v0.1.5) (2026-11-13)
 
 
