@@ -16,33 +16,36 @@
     </div>
   </div>
   {{if .Certificates}}
-  <table class="certs">
-    <thead>
-      <tr><th>Device</th><th>Status</th><th>Expires</th><th></th></tr>
-    </thead>
-    <tbody>
-      {{range .Certificates}}
-      <tr>
-        <td>{{.DeviceName}}</td>
-        <td>
-          <span class="status status-{{.StatusClass}}">{{.Status}}</span>
-          {{with .Note}}<div class="muted small">{{.}}</div>{{end}}
-        </td>
-        <td>{{.Expires}}</td>
-        <td class="actions">
-          {{if .Revocable}}<a href="/certs/{{pathEscape .ID}}/revoke">Revoke</a>{{end}}
-          {{with .ContinueURL}}<a class="continue" href="{{.}}">Continue</a>{{end}}
-          {{if .Cancelable}}
-          <form method="post" action="/certs/{{pathEscape .ID}}/cancel" class="inline-action">
-            <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
-            <button type="submit" class="link danger">Cancel request</button>
-          </form>
-          {{end}}
-        </td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
+  <div class="table-scroll">
+    <table class="certs">
+      <caption class="visually-hidden">Your certificates</caption>
+      <thead>
+        <tr><th scope="col">Device</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        {{range .Certificates}}
+        <tr>
+          <td>{{.DeviceName}}</td>
+          <td>
+            <span class="status status-{{.StatusClass}}">{{.Status}}</span>
+            {{with .Note}}<div class="muted small">{{.}}</div>{{end}}
+          </td>
+          <td>{{.Expires}}</td>
+          <td class="actions">
+            {{if .Revocable}}<a href="/certs/{{pathEscape .ID}}/revoke">Revoke <span class="visually-hidden">{{.DeviceName}}</span></a>{{end}}
+            {{if .ContinueURL}}<a class="continue" href="{{.ContinueURL}}">Continue <span class="visually-hidden">{{.DeviceName}}</span></a>{{end}}
+            {{if .Cancelable}}
+            <form method="post" action="/certs/{{pathEscape .ID}}/cancel" class="inline-action">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <button type="submit" class="link danger">Cancel request <span class="visually-hidden">for {{.DeviceName}}</span></button>
+            </form>
+            {{end}}
+          </td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
   {{else}}
   <p class="muted">You have no certificates yet.</p>
   {{end}}

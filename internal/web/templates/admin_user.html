@@ -18,22 +18,25 @@
   <p class="muted small">Leave the limit empty to use the default.</p>
 
   {{if .View.Certificates}}
-  <table class="certs">
-    <thead>
-      <tr><th>Device</th><th>Status</th><th>Expires</th><th>Serial</th><th></th></tr>
-    </thead>
-    <tbody>
-      {{range .View.Certificates}}
-      <tr>
-        <td>{{.DeviceName}}</td>
-        <td><span class="status status-{{.StatusClass}}">{{.Status}}</span></td>
-        <td>{{.Expires}}</td>
-        <td class="mono small">{{.Serial}}</td>
-        <td class="actions">{{if .Revocable}}<a href="/admin/certs/{{pathEscape .ID}}/revoke">Revoke</a>{{end}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
+  <div class="table-scroll">
+    <table class="certs">
+      <caption class="visually-hidden">Certificates of {{.View.Summary.Email}}</caption>
+      <thead>
+        <tr><th scope="col">Device</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Serial</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr>
+      </thead>
+      <tbody>
+        {{range .View.Certificates}}
+        <tr>
+          <td>{{.DeviceName}}</td>
+          <td><span class="status status-{{.StatusClass}}">{{.Status}}</span></td>
+          <td>{{.Expires}}</td>
+          <td class="mono small">{{.Serial}}</td>
+          <td class="actions">{{if .Revocable}}<a href="/admin/certs/{{pathEscape .ID}}/revoke">Revoke <span class="visually-hidden">{{.DeviceName}}</span></a>{{end}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
   {{else}}
   <p class="muted">No certificates.</p>
   {{end}}
