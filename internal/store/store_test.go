@@ -98,6 +98,39 @@ func TestSessionRequiresUser(t *testing.T) {
 	}
 }
 
+func TestDeleteUserSessions(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTest(t)
+	now := time.Unix(1_800_000_000, 0)
+	for _, u := range []User{
+		{Sub: "sub-1", Email: "a@example.com", Name: "A", LastLoginAt: now},
+		{Sub: "sub-2", Email: "b@example.com", Name: "B", LastLoginAt: now},
+	} {
+		if err := s.UpsertUser(ctx, u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, h := range []string{"h1", "h2"} {
+		if err := s.CreateSession(ctx, h, "sub-1", "csrf", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.CreateSession(ctx, "h3", "sub-2", "csrf", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteUserSessions(ctx, "sub-1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"h1", "h2"} {
+		if _, err := s.SessionByHash(ctx, h); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("session %s still present: %v", h, err)
+		}
+	}
+	if _, err := s.SessionByHash(ctx, "h3"); err != nil {
+		t.Fatalf("another user's session was removed: %v", err)
+	}
+}
+
 func TestUpsertUserRejectsDuplicateEmail(t *testing.T) {
 	ctx := context.Background()
 	s, _ := openTest(t)
