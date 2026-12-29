@@ -23,7 +23,9 @@
     <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
     {{if $v.TV}}<input type="hidden" name="tv" value="1">{{end}}
     <label for="device-name">Device name</label>
-    <input id="device-name" name="deviceName" maxlength="64" required placeholder="e.g. {{if $v.TV}}Living Room Apple TV{{else}}{{$.DeviceExample}}{{end}}" autocomplete="off">
+    <input id="device-name" name="deviceName" maxlength="64" required placeholder="e.g. {{if $v.TV}}Living Room Apple TV{{else}}{{$.DeviceExample}}{{end}}" autocomplete="off"
+           value="{{$v.DeviceName}}"{{if $v.Error}} aria-invalid="true" aria-describedby="device-name-error" autofocus{{end}}>
+    {{with $v.Error}}<p id="device-name-error" class="error">{{.}}</p>{{end}}
     <div class="form-actions">
       <button type="submit" class="button">Continue</button>
       <a class="button secondary" href="/">Cancel</a>

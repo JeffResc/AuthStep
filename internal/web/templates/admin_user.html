@@ -12,9 +12,11 @@
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <label for="user-limit">Certificate limit</label>
     <input id="user-limit" name="limit" type="number" min="0" max="1000"
-           value="{{with .View.Summary.LimitOverride}}{{.}}{{end}}" placeholder="Default ({{.View.DefaultLimit}})">
+           value="{{if .View.LimitError}}{{.View.LimitInput}}{{else}}{{with .View.Summary.LimitOverride}}{{.}}{{end}}{{end}}" placeholder="Default ({{.View.DefaultLimit}})"
+           {{- if .View.LimitError}} aria-invalid="true" aria-describedby="limit-error" autofocus{{end}}>
     <button type="submit" class="button secondary">Save</button>
   </form>
+  {{with .View.LimitError}}<p id="limit-error" class="error">{{.}}</p>{{end}}
   <p class="muted small">Leave the limit empty to use the default.</p>
 
   {{if .View.Certificates}}

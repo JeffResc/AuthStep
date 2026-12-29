@@ -25,6 +25,8 @@ type appleView struct {
 	InstallBy  string
 	TV         bool
 	Code       string
+	// Error explains a refused DeviceName, on the form.
+	Error string
 }
 
 // appleForm starts an Apple enrolment. The profile must be downloaded on the
@@ -51,7 +53,10 @@ func (s *Server) appleReserve(w http.ResponseWriter, r *http.Request, user store
 	res, err := s.certs.Reserve(r.Context(), user, r.PostFormValue("deviceName"), "scep")
 	switch {
 	case errors.Is(err, certs.ErrInvalidDeviceName):
-		s.renderError(w, r, http.StatusBadRequest, "Device name must be 1 to 64 printable characters.")
+		d := newPageData(r, "Add Apple device")
+		d.View = appleView{Mode: "form", TV: r.PostFormValue("tv") != "", DeviceName: r.PostFormValue("deviceName"),
+			Error: "Device name must be 1 to 64 printable characters."}
+		s.render(w, http.StatusBadRequest, "apple", d)
 	case errors.Is(err, store.ErrLimitReached):
 		s.renderError(w, r, http.StatusConflict, "You have reached your certificate limit. Revoke a certificate you no longer use, or ask an administrator to raise your limit.")
 	case err != nil:
