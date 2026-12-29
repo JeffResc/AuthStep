@@ -651,3 +651,35 @@ func TestRevokeAllKeepsIssuingEnrolmentTracked(t *testing.T) {
 		t.Fatalf("record = %+v, err %v; want active", c, err)
 	}
 }
+
+// A certificate whose identity does not match the enrolment (a misconfigured
+// step-ca template) must be refused and revoked, not recorded as active.
+func TestNotifyRejectsMismatchedIdentity(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	id, challenge := e.enrol(t)
+	post(t, e.svc.Challenge, challengeReq(challenge, "tx-1"))
+
+	raw := issuedCert(t, "ceo@example.com", "urn:authstep:device:someone-else", 666)
+	body := map[string]any{"scepTransactionID": "tx-1", "x509Certificate": map[string]any{"raw": raw}}
+	if code, _, _ := post(t, e.svc.Notify, body); code != http.StatusOK {
+		t.Fatalf("notify: %d", code)
+	}
+	c, err := e.st.CertificateByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Status == "active" {
+		t.Fatalf("mismatched identity recorded as active (serial %q)", c.Serial)
+	}
+	if len(e.ca.revoked) != 1 || e.ca.revoked[0] != "666" {
+		t.Fatalf("revoked = %v, want [666]", e.ca.revoked)
+	}
+	entries, err := e.st.ListAuditEntries(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries[0].Action != audit.CertFailed {
+		t.Fatalf("latest audit = %q, want %q", entries[0].Action, audit.CertFailed)
+	}
+}
