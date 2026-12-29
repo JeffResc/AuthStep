@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/JeffResc/AuthStep/internal/audit"
@@ -11,6 +12,33 @@ import (
 	"github.com/JeffResc/AuthStep/internal/scep"
 	"github.com/JeffResc/AuthStep/internal/store"
 )
+
+// isSpeculativeFetch reports whether the request announces itself as a browser
+// prefetch or link preview rather than a real navigation. The profile and the
+// Apple TV link are served over GET because the installing device fetches them
+// with GET, but each use consumes a one-time challenge or link. A speculative
+// fetch (a browser prefetch, a messaging link preview, a link scanner) must not
+// consume them, or the real device finds the request already used. Apple
+// devices installing a profile do not send these headers.
+func isSpeculativeFetch(r *http.Request) bool {
+	if strings.Contains(strings.ToLower(r.Header.Get("Sec-Purpose")), "prefetch") {
+		return true
+	}
+	if strings.EqualFold(r.Header.Get("Purpose"), "prefetch") {
+		return true
+	}
+	switch strings.ToLower(r.Header.Get("X-Purpose")) {
+	case "prefetch", "preview":
+		return true
+	}
+	return strings.EqualFold(r.Header.Get("X-Moz"), "prefetch")
+}
+
+// declineSpeculativeFetch answers a speculative fetch without any side effect.
+func declineSpeculativeFetch(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
+}
 
 // appleView drives apple.html. Mode is "handoff" (on a non-Apple device:
 // show a QR code), "form" (name the device), "download", "downloaded",
@@ -140,6 +168,10 @@ func (s *Server) appleCancel(w http.ResponseWriter, r *http.Request, user store.
 // appleProfile serves the signed profile. It holds a one-time challenge, so
 // it can be downloaded once.
 func (s *Server) appleProfile(w http.ResponseWriter, r *http.Request, user store.User) {
+	if isSpeculativeFetch(r) {
+		declineSpeculativeFetch(w)
+		return
+	}
 	profile, err := s.scep.Profile(r.Context(), user, r.PathValue("id"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -192,6 +224,10 @@ func (s *Server) appleTVLink(w http.ResponseWriter, r *http.Request, user store.
 // tvProfile serves the signed profile to the device that types a device
 // link. It needs no session: the link is the credential, and works once.
 func (s *Server) tvProfile(w http.ResponseWriter, r *http.Request) {
+	if isSpeculativeFetch(r) {
+		declineSpeculativeFetch(w)
+		return
+	}
 	profile, err := s.scep.ProfileByLink(r.Context(), r.PathValue("code"))
 	switch {
 	case errors.Is(err, store.ErrNotFound):
