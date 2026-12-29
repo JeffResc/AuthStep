@@ -113,8 +113,12 @@ func (s *Service) Issue(ctx context.Context, user store.User, id string, csrDER 
 	}
 	serial := signed.Leaf.SerialNumber.String()
 	if err := s.store.ActivateCertificate(ctx, id, serial, signed.Leaf.NotBefore, signed.Leaf.NotAfter); err != nil {
-		// The certificate exists in step-ca but not here. Log enough to revoke it.
-		s.log.Error("issued certificate not recorded", "id", id, "serial", serial, "sub", user.Sub, "err", err)
+		// The certificate exists in step-ca but not here, and the user never
+		// gets it. Revoke it, because AuthStep could not do so later.
+		s.log.Error("issued certificate not recorded; revoking it", "id", id, "serial", serial, "sub", user.Sub, "err", err)
+		if rerr := s.ca.Revoke(context.WithoutCancel(ctx), serial, 0, "not recorded by AuthStep"); rerr != nil {
+			s.log.Error("certificate not revoked; revoke it at step-ca", "id", id, "serial", serial, "sub", user.Sub, "err", rerr)
+		}
 		return nil, err
 	}
 	s.log.Info("certificate issued", "id", id, "serial", serial, "sub", user.Sub, "device", rec.DeviceName)
