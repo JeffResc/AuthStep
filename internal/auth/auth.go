@@ -58,8 +58,13 @@ type Auth struct {
 	Denied DeniedFunc
 }
 
+// providerTimeout limits each discovery and signing key request.
+const providerTimeout = 10 * time.Second
+
 // New discovers the OIDC provider and returns an Auth.
 func New(ctx context.Context, cfg *config.Config, st *store.Store, rec *audit.Recorder, log *slog.Logger) (*Auth, error) {
+	// The provider keeps this client to fetch signing keys later.
+	ctx = oidc.ClientContext(ctx, &http.Client{Timeout: providerTimeout})
 	provider, err := oidc.NewProvider(ctx, cfg.OIDCIssuer)
 	if err != nil {
 		return nil, fmt.Errorf("oidc discovery: %w", err)

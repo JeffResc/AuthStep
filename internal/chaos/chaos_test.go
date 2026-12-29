@@ -501,7 +501,9 @@ func TestIdPHangsAtStartup(t *testing.T) {
 	if !eventually(40*time.Second, func() bool { return e.healthy() || hasExited(e) }) {
 		problem = "after 40s authstep neither serves nor exits, and the log says: " + strings.TrimSpace(e.log.String())
 	}
-	knownIssue(t, "idp-hang-at-startup", problem)
+	if problem != "" {
+		t.Error(problem)
+	}
 }
 
 func hasExited(e *env) bool {
