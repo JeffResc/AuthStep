@@ -135,7 +135,10 @@ func run(log *slog.Logger) error {
 		return err
 	case <-ctx.Done():
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	// Longer than the step-ca client's 30s timeout, so that a certificate
+	// being issued is recorded. The chart's terminationGracePeriodSeconds
+	// must be longer still.
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
 	return errors.Join(ignoreClosed(srv.Shutdown(shutdownCtx)), ignoreClosed(internal.Shutdown(shutdownCtx)))
 }
