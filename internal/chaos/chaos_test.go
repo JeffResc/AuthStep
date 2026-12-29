@@ -437,7 +437,7 @@ func TestDatabaseLockedAfterSigning(t *testing.T) {
 	if r.status != http.StatusInternalServerError {
 		t.Errorf("got %d, want 500", r.status)
 	}
-	knownIssue(t, "orphan-db-locked", e.orphanProblem(id))
+	e.wantConsistent()
 }
 
 // ---- Identity provider ----
