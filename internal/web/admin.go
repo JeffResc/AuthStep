@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -127,6 +128,9 @@ func (s *Server) doRevoke(w http.ResponseWriter, r *http.Request, user store.Use
 		s.renderError(w, r, http.StatusBadRequest, "Choose a reason.")
 		return false
 	}
+	// Finish even if the browser goes away, so that a revocation is always
+	// recorded and audited.
+	r = r.WithContext(context.WithoutCancel(r.Context()))
 	if err := s.certs.Revoke(r.Context(), c, user.Sub, reason); err != nil {
 		s.revokeFailed(w, r, err)
 		return false
@@ -320,6 +324,8 @@ func (s *Server) adminRevokeAll(w http.ResponseWriter, r *http.Request, user sto
 	if _, ok := s.loadUser(w, r, sub); !ok {
 		return
 	}
+	// Finish even if the browser goes away, as in doRevoke.
+	r = r.WithContext(context.WithoutCancel(r.Context()))
 	done, revokeErr := s.certs.RevokeAll(r.Context(), sub, user.Sub)
 	// Record what was revoked even when a later certificate failed.
 	for _, c := range done {
