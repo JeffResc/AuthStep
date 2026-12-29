@@ -130,3 +130,36 @@ func TestDeleteUserSessions(t *testing.T) {
 		t.Fatalf("another user's session was removed: %v", err)
 	}
 }
+
+func TestReserveCountsLiveSCEPChallenge(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTest(t)
+	t0 := time.Unix(1_800_000_000, 0)
+	if err := s.UpsertUser(ctx, User{Sub: "sub-1", Email: "a@example.com", Name: "A", LastLoginAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+	one := 1
+	if err := s.SetUserCertLimit(ctx, "sub-1", &one); err != nil {
+		t.Fatal(err)
+	}
+	// Reserve one SCEP enrolment (created at t0), then give it a challenge that
+	// stays valid well past the reservation window, as a late profile download does.
+	if err := s.ReserveCertificate(ctx, Certificate{ID: "a", UserSub: "sub-1", DeviceName: "iPhone", Method: "scep"}, t0, t0.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateSCEPChallenge(ctx, "a", "hash-a", t0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// Later, record "a" no longer counts by created_at, but its challenge is
+	// still live, so a second reservation must still be refused at limit 1.
+	t1 := t0.Add(30 * time.Minute)
+	err := s.ReserveCertificate(ctx, Certificate{ID: "b", UserSub: "sub-1", DeviceName: "iPad", Method: "scep"}, t1, t1)
+	if !errors.Is(err, ErrLimitReached) {
+		t.Fatalf("second reservation while a challenge is live: err = %v, want ErrLimitReached", err)
+	}
+	// Once the challenge has expired, the slot frees up again.
+	t2 := t0.Add(2 * time.Hour)
+	if err := s.ReserveCertificate(ctx, Certificate{ID: "c", UserSub: "sub-1", DeviceName: "iPad", Method: "scep"}, t2, t2); err != nil {
+		t.Fatalf("after the challenge expired: %v", err)
+	}
+}

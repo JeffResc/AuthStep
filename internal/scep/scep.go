@@ -24,7 +24,17 @@ import (
 	"github.com/JeffResc/AuthStep/internal/store"
 )
 
-const maxWebhookBody = 64 << 10
+const (
+	// maxChallengeBody limits the SCEPCHALLENGE webhook body. step-ca forwards
+	// the client CSR here, so this also bounds the CSR size AuthStep will accept.
+	maxChallengeBody = 64 << 10
+	// maxNotifyBody limits the NOTIFYING webhook body. step-ca sends the same
+	// CSR plus the issued certificate, so the notify body for one enrolment is
+	// always larger than its challenge body. It must stay large enough to accept
+	// any enrolment the challenge accepted; otherwise step-ca could issue a
+	// certificate whose notification AuthStep rejects and never records.
+	maxNotifyBody = maxChallengeBody + 192<<10
+)
 
 var ErrNotSCEP = errors.New("certificate is not a pending SCEP enrolment")
 
@@ -205,7 +215,7 @@ type ChallengeData struct {
 // Challenge answers step-ca's SCEPCHALLENGE webhook. Errors that step-ca
 // should retry return 500; everything else is a definite allow or deny.
 func (s *Service) Challenge(w http.ResponseWriter, r *http.Request) {
-	req, ok := decode(w, r)
+	req, ok := decode(w, r, maxChallengeBody)
 	if !ok {
 		return
 	}
@@ -236,7 +246,7 @@ func (s *Service) deny(w http.ResponseWriter, reason string, kv ...any) {
 // Notify answers step-ca's NOTIFYING webhook, which reports the outcome of
 // an enrolment. step-ca ignores the response; the record is what matters.
 func (s *Service) Notify(w http.ResponseWriter, r *http.Request) {
-	req, ok := decode(w, r)
+	req, ok := decode(w, r, maxNotifyBody)
 	if !ok {
 		return
 	}
@@ -325,9 +335,9 @@ func hasURI(crt *x509.Certificate, uri string) bool {
 	return false
 }
 
-func decode(w http.ResponseWriter, r *http.Request) (*webhookRequest, bool) {
+func decode(w http.ResponseWriter, r *http.Request, limit int64) (*webhookRequest, bool) {
 	var req webhookRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxWebhookBody)).Decode(&req); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(&req); err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return nil, false
 	}
