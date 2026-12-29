@@ -66,7 +66,11 @@ func New(a *auth.Auth, c *certs.Service, sc *scep.Service, st *store.Store, rec 
 	}
 	a.Denied = s.renderError
 
-	static, err := fs.Sub(staticFS, "static")
+	files, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		return nil, err
+	}
+	static, err := staticHandler(files)
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +78,7 @@ func New(a *auth.Auth, c *certs.Service, sc *scep.Service, st *store.Store, rec 
 	mux := http.NewServeMux()
 	s.mux = mux
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.Handle("GET /static/", http.StripPrefix("/static/", static))
 	mux.HandleFunc("GET /{$}", s.home)
 	mux.HandleFunc("GET /auth/login", a.Login)
 	mux.HandleFunc("GET /auth/callback", a.Callback)
