@@ -36,7 +36,10 @@ Locally, open http://authstep.localhost:8081 ("In group" signs in as an admin; "
 go test -race ./...
 node --test internal/web/jstest/*.test.mjs
 golangci-lint run ./...
+go test -tags chaos -v ./internal/chaos
 ```
+
+The chaos tests run the real binary, crash it and break its connections to step-ca, the identity provider, SMTP and the database. They take about a minute. Weaknesses that are known but not fixed show as skipped tests with `KNOWN ISSUE`.
 
 For a local stack (Dex, step-ca, Mailpit), see the commands at the top of [dev/dex.yaml](dev/dex.yaml) and run `dev/step-ca-init.sh` once. [PLAN.md](PLAN.md) records the design decisions and how each part was verified.
 
