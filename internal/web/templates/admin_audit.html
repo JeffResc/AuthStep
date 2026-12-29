@@ -6,8 +6,9 @@
   {{if .View}}
   <div class="table-scroll">
     <table class="certs">
+      <caption class="visually-hidden">Audit log</caption>
       <thead>
-        <tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Target</th><th>IP</th><th>Details</th></tr>
+        <tr><th scope="col">Time (UTC)</th><th scope="col">Actor</th><th scope="col">Action</th><th scope="col">Target</th><th scope="col">IP</th><th scope="col">Details</th></tr>
       </thead>
       <tbody>
         {{range .View}}

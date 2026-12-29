@@ -10,21 +10,24 @@
   </form>
 
   {{if .View.Users}}
-  <table class="certs">
-    <thead>
-      <tr><th>User</th><th>Active certificates</th><th>Limit</th><th>Last sign-in</th></tr>
-    </thead>
-    <tbody>
-      {{range .View.Users}}
-      <tr>
-        <td><a href="/admin/users/{{pathEscape .Sub}}">{{.Email}}</a>{{if .IsAdmin}} <span class="badge">Admin</span>{{end}}</td>
-        <td>{{.ActiveCerts}}</td>
-        <td>{{.Limit}}{{if .LimitOverride}} <span class="muted small">(custom)</span>{{end}}</td>
-        <td>{{.LastLoginAt.UTC.Format "2 Jan 2006 15:04"}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
+  <div class="table-scroll">
+    <table class="certs">
+      <caption class="visually-hidden">Users</caption>
+      <thead>
+        <tr><th scope="col">User</th><th scope="col">Active certificates</th><th scope="col">Limit</th><th scope="col">Last sign-in</th></tr>
+      </thead>
+      <tbody>
+        {{range .View.Users}}
+        <tr>
+          <td><a href="/admin/users/{{pathEscape .Sub}}">{{.Email}}</a>{{if .IsAdmin}} <span class="badge">Admin</span>{{end}}</td>
+          <td>{{.ActiveCerts}}</td>
+          <td>{{.Limit}}{{if .LimitOverride}} <span class="muted small">(custom)</span>{{end}}</td>
+          <td>{{.LastLoginAt.UTC.Format "2 Jan 2006 15:04"}}</td>
+        </tr>
+        {{end}}
+      </tbody>
+    </table>
+  </div>
   {{else}}
   <p class="muted">Nobody has signed in yet.</p>
   {{end}}
