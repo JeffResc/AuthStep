@@ -238,7 +238,14 @@ type identity struct {
 	Groups        []string
 }
 
+// exchangeTimeout limits the requests to the identity provider during
+// sign-in. It is well under the HTTP server's write timeout, so that the user
+// gets an error page.
+const exchangeTimeout = 10 * time.Second
+
 func (a *Auth) exchange(ctx context.Context, code string, ls *loginState) (*identity, error) {
+	ctx, cancel := context.WithTimeout(ctx, exchangeTimeout)
+	defer cancel()
 	tok, err := a.oauth.Exchange(ctx, code, oauth2.VerifierOption(ls.Verifier))
 	if err != nil {
 		return nil, fmt.Errorf("code exchange: %w", err)
