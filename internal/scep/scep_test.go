@@ -630,7 +630,7 @@ func TestRevokeAllCancelsPendingEnrolments(t *testing.T) {
 	}
 }
 
-func TestRevokeAllKeepsIssuingEnrolmentTracked(t *testing.T) {
+func TestRevokeAllBlocksAndRevokesIssuingEnrolment(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	id, challenge := e.enrol(t)
@@ -640,15 +640,22 @@ func TestRevokeAllKeepsIssuingEnrolmentTracked(t *testing.T) {
 	if _, err := e.certs.RevokeAll(ctx, e.user.Sub, "sub-admin"); err != nil {
 		t.Fatal(err)
 	}
-	// step-ca signs the certificate it already accepted. The record must
-	// become active so that an admin can see and revoke it.
+	// A retried challenge for the offboarded enrolment must now be denied.
+	if _, resp, _ := post(t, e.svc.Challenge, challengeReq(challenge, "tx-1")); resp.Allow {
+		t.Fatal("challenge accepted after offboarding")
+	}
+	// If step-ca signed anyway, the notify must not activate the record; the
+	// certificate is revoked instead so offboarding leaves nothing usable.
 	raw := issuedCert(t, e.user.Email, certs.DeviceURI(id), 4242)
 	body := map[string]any{"scepTransactionID": "tx-1", "x509Certificate": map[string]any{"raw": raw}}
 	if code, _, _ := post(t, e.svc.Notify, body); code != http.StatusOK {
 		t.Fatalf("notify: %d", code)
 	}
-	if c, err := e.st.CertificateByID(ctx, id); err != nil || c.Status != "active" {
-		t.Fatalf("record = %+v, err %v; want active", c, err)
+	if c, err := e.st.CertificateByID(ctx, id); err != nil || c.Status == "active" {
+		t.Fatalf("record = %+v, err %v; want not active", c, err)
+	}
+	if len(e.ca.revoked) != 1 || e.ca.revoked[0] != "4242" {
+		t.Fatalf("revoked at CA = %v, want [4242]", e.ca.revoked)
 	}
 }
 

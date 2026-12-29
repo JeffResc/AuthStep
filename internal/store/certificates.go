@@ -100,9 +100,13 @@ func (s *Store) ListUserCertificates(ctx context.Context, userSub string) ([]Cer
 // if it was created after pendingSince. Only one caller can claim a record, so
 // step-ca signs only one certificate for it.
 func (s *Store) ClaimBrowserCertificate(ctx context.Context, userSub, id string, pendingSince time.Time) error {
+	// The offboarding barrier makes a claim fail closed when the user was
+	// offboarded after this request was authorized (e.g. a CSR body withheld
+	// across an admin Revoke all).
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE certificates SET status = 'issuing'
-		WHERE id = ? AND user_sub = ? AND status = 'pending' AND method = 'browser' AND created_at > ?`,
+		WHERE id = ? AND user_sub = ? AND status = 'pending' AND method = 'browser' AND created_at > ?
+			AND (SELECT offboarded_at FROM users WHERE sub = certificates.user_sub) IS NULL`,
 		id, userSub, pendingSince.Unix())
 	if err != nil {
 		return err
@@ -120,9 +124,12 @@ func (s *Store) ClaimBrowserCertificate(ctx context.Context, userSub, id string,
 // ActivateCertificate records the issued certificate on a pending or issuing
 // record. Browser and SCEP issuance both claim the record as issuing first.
 func (s *Store) ActivateCertificate(ctx context.Context, id, serial string, notBefore, notAfter time.Time) error {
+	// Do not activate a record whose owner was offboarded while it was in
+	// flight; the caller then revokes the certificate step-ca already signed.
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE certificates SET status = 'active', serial = ?, not_before = ?, not_after = ?
-		WHERE id = ? AND status IN ('pending', 'issuing')`,
+		WHERE id = ? AND status IN ('pending', 'issuing')
+			AND (SELECT offboarded_at FROM users WHERE sub = certificates.user_sub) IS NULL`,
 		serial, notBefore.Unix(), notAfter.Unix(), id)
 	if err != nil {
 		return err

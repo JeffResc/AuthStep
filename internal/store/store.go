@@ -124,14 +124,26 @@ func (s *Store) UpsertUser(ctx context.Context, u User) error {
 		case !errors.Is(err, sql.ErrNoRows):
 			return err
 		}
+		// A successful sign-in clears any offboarding mark: only a user still in
+		// the issuer group reaches this point, so they are re-onboarded.
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO users (sub, email, name, is_admin, last_login_at) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (sub) DO UPDATE SET
 				email = excluded.email, name = excluded.name,
-				is_admin = excluded.is_admin, last_login_at = excluded.last_login_at`,
+				is_admin = excluded.is_admin, last_login_at = excluded.last_login_at,
+				offboarded_at = NULL`,
 			u.Sub, u.Email, u.Name, u.IsAdmin, u.LastLoginAt.Unix())
 		return err
 	})
+}
+
+// MarkUserOffboarded records that an admin revoked all of userSub's access. It
+// sets a barrier that the issuance state transitions check, so an issuance
+// authorized before the revoke cannot complete. UpsertUser clears it on the
+// user's next successful sign-in.
+func (s *Store) MarkUserOffboarded(ctx context.Context, userSub string, at time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE users SET offboarded_at = ? WHERE sub = ?`, at.Unix(), userSub)
+	return err
 }
 
 type Session struct {

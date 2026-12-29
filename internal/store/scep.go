@@ -73,6 +73,17 @@ func (s *Store) ConsumeSCEPChallenge(ctx context.Context, hash, transactionID st
 		if err != nil {
 			return err
 		}
+		// Refuse the challenge if the owner was offboarded, so an enrolment that
+		// was in flight at an admin Revoke all cannot be completed afterward.
+		var offboarded sql.NullInt64
+		if err := tx.QueryRowContext(ctx,
+			`SELECT offboarded_at FROM users WHERE sub = (SELECT user_sub FROM certificates WHERE id = ?)`, certID).
+			Scan(&offboarded); err != nil {
+			return err
+		}
+		if offboarded.Valid {
+			return ErrNotPending
+		}
 		switch {
 		case consumed.Valid && usedBy.String != transactionID:
 			return ErrChallengeUsed

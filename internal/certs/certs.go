@@ -269,7 +269,13 @@ func (s *Service) Revoke(ctx context.Context, c *store.Certificate, actorSub str
 // active certificate of userSub. It stops at the first failure and returns
 // the certificates revoked so far.
 func (s *Service) RevokeAll(ctx context.Context, userSub, actorSub string) ([]store.Certificate, error) {
-	// End the user's live sessions first: revoking their certificates must also
+	// Set the offboarding barrier first, so an issuance that is in flight (a
+	// claimed browser request or an issuing SCEP enrolment) cannot complete
+	// during or after this call. A later authorized sign-in clears it.
+	if err := s.store.MarkUserOffboarded(ctx, userSub, s.now()); err != nil {
+		return nil, err
+	}
+	// End the user's live sessions: revoking their certificates must also
 	// revoke their access to AuthStep itself.
 	if err := s.store.DeleteUserSessions(ctx, userSub); err != nil {
 		return nil, err
