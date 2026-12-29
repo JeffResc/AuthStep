@@ -60,7 +60,7 @@ AuthStep is a Go web app. Users sign in with OIDC and get mTLS client certificat
     - The same provisioner revokes any serial, including certs that the SCEP provisioner issued.
   - `authstep-scep`: SCEP with a separate RSA 2048 decrypter (RA) cert, issued by the intermediate. The intermediate itself can stay EC. It has two webhooks, set under `options.webhooks` in `ca.json`, with no remote management: `SCEPCHALLENGE` validates the challenge and `NOTIFYING` reports success or failure.
   - Its X.509 template builds the subject and SANs only from `.Webhooks.<name>`, the data AuthStep returns from the challenge webhook. Whatever the device puts in its CSR is ignored.
-  - Both provisioners need `"claims": {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h"}`. step-ca's default maximum is 24h, so a 1-year request is refused without them.
+  - Both provisioners need `"claims": {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h", "disableRenewal": true}`. step-ca's default maximum is 24h, so a 1-year request is refused without them. A renewed certificate has a serial AuthStep does not know, so revocation would miss it.
   - Both templates set `extKeyUsage: ["clientAuth"]` and `keyUsage: ["digitalSignature"]`.
 - **CRL**: `"crl": {"enabled": true, "generateOnRevoke": true, "idpURL": ...}`, served at `/1.0/crl`. The leaf templates add `crlDistributionPoints`. The default `nextUpdate` is 24h.
   - `idpURL` must be exactly the URL in the template's `crlDistributionPoints`. Without it, step-ca builds the Issuing Distribution Point from its DNS name without the port, and OpenSSL-based verifiers (nginx) reject the CRL with "different CRL scope". Tested.

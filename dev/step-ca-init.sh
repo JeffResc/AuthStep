@@ -73,10 +73,10 @@ EOF
 jq '
   .crl = {"enabled": true, "generateOnRevoke": true, "idpURL": "https://localhost:9000/1.0/crl"} |
   (.authority.provisioners[] | select(.name == "authstep-jwk")) |= (
-    .claims = {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h"} |
+    .claims = {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h", "disableRenewal": true} |
     .options.x509.templateFile = "/home/step/templates/client.tpl") |
   (.authority.provisioners[] | select(.name == "authstep-scep")) |= (
-    .claims = {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h"} |
+    .claims = {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h", "disableRenewal": true} |
     .options.x509.templateFile = "/home/step/templates/scep.tpl" |
     .options.webhooks = [
       {"id": "authstep-challenge", "name": "authstep", "kind": "SCEPCHALLENGE", "certType": "X509",

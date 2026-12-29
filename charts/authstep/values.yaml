@@ -80,7 +80,7 @@ smtp:
   # Credentials are never sent without TLS, so leave username empty.
   allowPlaintext: false
 
-# -- CIDRs of reverse proxies whose X-Forwarded-For is trusted for the audit log client IP and rate limits.
+# -- CIDRs of reverse proxies whose X-Forwarded-For is trusted for the audit log client IP.
 # List only the ingress controller's addresses. A whole pod CIDR (e.g. k3s 10.42.0.0/16) trusts every pod
 # in the cluster; then also set networkPolicy.httpFrom so only the ingress controller reaches the http port.
 trustedProxies: []
