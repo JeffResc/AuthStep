@@ -82,7 +82,7 @@ func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if err != nil {
 		return errors.Join(err, conn.Close())
 	}
-	defer func() { _ = c.Close() }() // Quit below reports the meaningful error
+	defer func() { _ = c.Close() }() // the steps below report the meaningful errors
 
 	if _, isTLS := conn.(*tls.Conn); !isTLS {
 		if ok, _ := c.Extension("STARTTLS"); ok {
@@ -115,7 +115,10 @@ func (m *SMTP) Send(ctx context.Context, to, subject, body string) error {
 	if err := w.Close(); err != nil {
 		return err
 	}
-	return c.Quit()
+	// The server has accepted the message. An error from QUIT must not make
+	// the outbox send it again.
+	_ = c.Quit()
+	return nil
 }
 
 func isLocalhost(host string) bool {

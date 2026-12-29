@@ -555,5 +555,7 @@ func TestSMTPConnectionCutAfterAccept(t *testing.T) {
 	if n := len(e.smtp.received()); n > 1 {
 		problem = fmt.Sprintf("the server accepted the same email %d times and it is still queued", n)
 	}
-	knownIssue(t, "smtp-duplicate", problem)
+	if problem != "" {
+		t.Error(problem)
+	}
 }
