@@ -477,22 +477,27 @@ func TestIdPTokenEndpointHangs(t *testing.T) {
 	}
 }
 
+// A restart during an IdP outage must not take signed-in users and step-ca's
+// webhooks down. Sign-in comes back with the IdP.
 func TestIdPDownAtStartup(t *testing.T) {
 	e := startEnv(t)
-	e.login("alice")
+	u := e.login("alice")
 	e.kill()
 	e.idp.setFault(status5xx)
-	e.launch()
-	problem := ""
-	select {
-	case <-e.exited:
-		problem = "a restart during an IdP outage exits, so signed-in users and step-ca's webhooks are down too"
-	case <-time.After(5 * time.Second):
-		if !e.healthy() {
-			problem = "authstep neither serves nor exits"
-		}
+	e.start()
+	u.mustIssue()
+	if r, err := e.do(bg, "GET", "/auth/login", "", "", nil); err != nil || r.status != http.StatusServiceUnavailable {
+		t.Errorf("sign-in during the outage: %v %v, want 503", r, err)
 	}
-	knownIssue(t, "idp-down-at-startup", problem)
+	e.idp.setFault(nil)
+	if !eventually(15*time.Second, func() bool {
+		r, err := e.do(bg, "GET", "/auth/login", "", "", nil)
+		return err == nil && r.status == http.StatusFound
+	}) {
+		t.Fatal("sign-in did not come back")
+	}
+	e.login("bob")
+	e.wantConsistent()
 }
 
 func TestIdPHangsAtStartup(t *testing.T) {

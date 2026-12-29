@@ -185,10 +185,7 @@ func newEnvWith(t *testing.T, claims map[string]any, mod func(*config.Config)) *
 	}
 	mod(cfg)
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
-	a, err := New(context.Background(), cfg, st, audit.New(st, nil, nil, discard), discard)
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := New(context.Background(), cfg, st, audit.New(st, nil, nil, discard), discard)
 	a.now = func() time.Time {
 		e.clockMu.Lock()
 		defer e.clockMu.Unlock()

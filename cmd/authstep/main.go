@@ -82,10 +82,7 @@ func run(log *slog.Logger) error {
 		log.Warn("AUTHSTEP_OIDC_REQUIRE_EMAIL_VERIFIED is false; sign-in accepts unverified email addresses")
 	}
 	rec := audit.New(st, notifier, cfg.TrustedProxies, log)
-	a, err := auth.New(ctx, cfg, st, rec, log)
-	if err != nil {
-		return err
-	}
+	a := auth.New(ctx, cfg, st, rec, log)
 	caClient, err := ca.New(ca.Options{
 		URL:         cfg.CAURL,
 		RootPath:    cfg.CARootPath,

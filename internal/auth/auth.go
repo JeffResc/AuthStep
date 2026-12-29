@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
@@ -42,10 +43,10 @@ const (
 type DeniedFunc func(w http.ResponseWriter, r *http.Request, status int, msg string)
 
 type Auth struct {
-	store       *store.Store
-	audit       *audit.Recorder
-	oauth       oauth2.Config
-	verifier    *oidc.IDTokenVerifier
+	store *store.Store
+	audit *audit.Recorder
+	// idp is nil until the identity provider has been discovered.
+	idp         atomic.Pointer[idp]
 	groupsClaim string
 	issuerGroup string
 	adminGroup  string
@@ -58,20 +59,62 @@ type Auth struct {
 	Denied DeniedFunc
 }
 
+// idp is what sign-in needs from the identity provider.
+type idp struct {
+	oauth    oauth2.Config
+	verifier *oidc.IDTokenVerifier
+}
+
+// discoveryInterval is how often a failed discovery is tried again.
+const discoveryInterval = 5 * time.Second
+
 // providerTimeout limits each discovery and signing key request.
 const providerTimeout = 10 * time.Second
 
-// New discovers the OIDC provider and returns an Auth.
-func New(ctx context.Context, cfg *config.Config, st *store.Store, rec *audit.Recorder, log *slog.Logger) (*Auth, error) {
+// New discovers the OIDC provider and returns an Auth. If the provider is not
+// available, everything except sign-in works, and discovery is tried again
+// until it succeeds or ctx ends.
+func New(ctx context.Context, cfg *config.Config, st *store.Store, rec *audit.Recorder, log *slog.Logger) *Auth {
+	a := &Auth{
+		store:             st,
+		audit:             rec,
+		groupsClaim:       cfg.GroupsClaim,
+		issuerGroup:       cfg.IssuerGroup,
+		adminGroup:        cfg.AdminGroup,
+		skipEmailVerified: cfg.OIDCSkipEmailVerified,
+		log:               log,
+		now:               time.Now,
+	}
+	if !a.discover(ctx, cfg) {
+		go func() {
+			t := time.NewTicker(discoveryInterval)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+					if a.discover(ctx, cfg) {
+						return
+					}
+				}
+			}
+		}()
+	}
+	return a
+}
+
+// discover loads the OIDC provider's configuration and reports whether it
+// succeeded.
+func (a *Auth) discover(ctx context.Context, cfg *config.Config) bool {
 	// The provider keeps this client to fetch signing keys later.
 	ctx = oidc.ClientContext(ctx, &http.Client{Timeout: providerTimeout})
 	provider, err := oidc.NewProvider(ctx, cfg.OIDCIssuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc discovery: %w", err)
+		a.log.Error("oidc discovery failed; nobody can sign in until it succeeds", "err", err)
+		return false
 	}
-	return &Auth{
-		store: st,
-		audit: rec,
+	a.idp.Store(&idp{
 		oauth: oauth2.Config{
 			ClientID:     cfg.OIDCClientID,
 			ClientSecret: cfg.OIDCClientSecret,
@@ -79,14 +122,20 @@ func New(ctx context.Context, cfg *config.Config, st *store.Store, rec *audit.Re
 			RedirectURL:  cfg.BaseURL.JoinPath("/auth/callback").String(),
 			Scopes:       []string{oidc.ScopeOpenID, "email", "profile", "groups"},
 		},
-		verifier:          provider.Verifier(&oidc.Config{ClientID: cfg.OIDCClientID}),
-		groupsClaim:       cfg.GroupsClaim,
-		issuerGroup:       cfg.IssuerGroup,
-		adminGroup:        cfg.AdminGroup,
-		skipEmailVerified: cfg.OIDCSkipEmailVerified,
-		log:               log,
-		now:               time.Now,
-	}, nil
+		verifier: provider.Verifier(&oidc.Config{ClientID: cfg.OIDCClientID}),
+	})
+	a.log.Info("oidc provider discovered", "issuer", cfg.OIDCIssuer)
+	return true
+}
+
+// provider returns the identity provider. If it is not available yet,
+// provider answers the request and returns nil.
+func (a *Auth) provider(w http.ResponseWriter, r *http.Request) *idp {
+	p := a.idp.Load()
+	if p == nil {
+		a.Denied(w, r, http.StatusServiceUnavailable, "The identity provider is not available. Please try again in a moment.")
+	}
+	return p
 }
 
 type loginState struct {
@@ -101,6 +150,10 @@ type loginState struct {
 // Login starts the authorization code flow. The optional next query
 // parameter is the local page to return to afterwards.
 func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
+	p := a.provider(w, r)
+	if p == nil {
+		return
+	}
 	next := r.URL.Query().Get("next")
 	if !LocalPath(next) {
 		next = "/"
@@ -118,11 +171,15 @@ func (a *Auth) Login(w http.ResponseWriter, r *http.Request) {
 		Path: "/", MaxAge: int(loginStateTTL.Seconds()),
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 	})
-	http.Redirect(w, r, a.oauth.AuthCodeURL(ls.State, oidc.Nonce(ls.Nonce), oauth2.S256ChallengeOption(ls.Verifier)), http.StatusFound)
+	http.Redirect(w, r, p.oauth.AuthCodeURL(ls.State, oidc.Nonce(ls.Nonce), oauth2.S256ChallengeOption(ls.Verifier)), http.StatusFound)
 }
 
 // Callback completes sign-in and creates a session.
 func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
+	p := a.provider(w, r)
+	if p == nil {
+		return
+	}
 	ls, err := a.readLoginState(w, r)
 	if err != nil {
 		a.log.Warn("login rejected", "reason", err)
@@ -141,7 +198,7 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id, err := a.exchange(r.Context(), q.Get("code"), ls)
+	id, err := a.exchange(r.Context(), p, q.Get("code"), ls)
 	if err != nil {
 		a.log.Error("login failed", "err", err)
 		a.Denied(w, r, http.StatusUnauthorized, "Sign-in failed. Please try again.")
@@ -243,10 +300,10 @@ type identity struct {
 // gets an error page.
 const exchangeTimeout = 10 * time.Second
 
-func (a *Auth) exchange(ctx context.Context, code string, ls *loginState) (*identity, error) {
+func (a *Auth) exchange(ctx context.Context, p *idp, code string, ls *loginState) (*identity, error) {
 	ctx, cancel := context.WithTimeout(ctx, exchangeTimeout)
 	defer cancel()
-	tok, err := a.oauth.Exchange(ctx, code, oauth2.VerifierOption(ls.Verifier))
+	tok, err := p.oauth.Exchange(ctx, code, oauth2.VerifierOption(ls.Verifier))
 	if err != nil {
 		return nil, fmt.Errorf("code exchange: %w", err)
 	}
@@ -254,7 +311,7 @@ func (a *Auth) exchange(ctx context.Context, code string, ls *loginState) (*iden
 	if !ok {
 		return nil, errors.New("token response has no id_token")
 	}
-	idt, err := a.verifier.Verify(ctx, raw)
+	idt, err := p.verifier.Verify(ctx, raw)
 	if err != nil {
 		return nil, fmt.Errorf("verify id_token: %w", err)
 	}
