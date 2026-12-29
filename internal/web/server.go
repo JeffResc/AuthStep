@@ -32,6 +32,10 @@ const expiryBanner = 30 * 24 * time.Hour
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
 	"form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
+// permissionsPolicy turns off browser features no page uses. Clipboard writing
+// stays on: the new certificate page copies the passphrase.
+const permissionsPolicy = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+
 type Server struct {
 	auth  *auth.Auth
 	certs *certs.Service
@@ -105,6 +109,8 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		h := w.Header()
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		h.Set("Permissions-Policy", permissionsPolicy)
 		h.Set("Referrer-Policy", "same-origin")
 		if s.hsts {
 			h.Set("Strict-Transport-Security", "max-age=63072000")
