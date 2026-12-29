@@ -192,6 +192,10 @@ List only the ingress controller's addresses. A whole cluster pod CIDR (k3s defa
     && cat /etc/nginx/step.crl.pem /etc/nginx/root_ca.crl > /etc/nginx/crl.pem && nginx -s reload
   ```
 
+### Unconfirmed certificates
+
+If AuthStep stops while step-ca signs a certificate, or never receives step-ca's report about an Apple device, it does not know whether the certificate exists. After one hour the request shows as **Unconfirmed** on the user's page. Look for the device URI shown there (a SAN of the certificate) at step-ca. If the certificate exists, revoke it with `step ca revoke <serial>`. Then select **Close**.
+
 ## 7. Email
 
 Set `smtp.addr` to enable email. Port 465 uses implicit TLS; other ports must offer STARTTLS (plain SMTP is allowed only to localhost, unless you set `smtp.allowPlaintext: true` for a relay without TLS, e.g. on port 25; STARTTLS is still used when offered, and credentials are never sent without TLS). The server certificate may come from a public CA or from your AuthStep root, so an internal relay can use a certificate issued by step-ca. Emails go through a database outbox with retries, so an SMTP outage delays mail but never blocks or undoes an action. Owners get emails when certificates are issued or revoked and before they expire (30, 7 and 1 days); `smtp.adminEmail` gets every audit event.

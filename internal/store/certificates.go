@@ -93,8 +93,29 @@ func (s *Store) ListUserCertificates(ctx context.Context, userSub string) ([]Cer
 	return out, rows.Err()
 }
 
-// ActivateCertificate records the issued certificate on a pending (browser)
-// or issuing (SCEP) record.
+// ClaimBrowserCertificate moves userSub's pending browser record to issuing,
+// if it was created after pendingSince. Only one caller can claim a record, so
+// step-ca signs only one certificate for it.
+func (s *Store) ClaimBrowserCertificate(ctx context.Context, userSub, id string, pendingSince time.Time) error {
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE certificates SET status = 'issuing'
+		WHERE id = ? AND user_sub = ? AND status = 'pending' AND method = 'browser' AND created_at > ?`,
+		id, userSub, pendingSince.Unix())
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrNotPending
+	}
+	return nil
+}
+
+// ActivateCertificate records the issued certificate on a pending or issuing
+// record. Browser and SCEP issuance both claim the record as issuing first.
 func (s *Store) ActivateCertificate(ctx context.Context, id, serial string, notBefore, notAfter time.Time) error {
 	res, err := s.db.ExecContext(ctx, `
 		UPDATE certificates SET status = 'active', serial = ?, not_before = ?, not_after = ?
