@@ -411,7 +411,9 @@ func TestShortDatabaseLock(t *testing.T) {
 		problem = fmt.Sprintf("a 2s lock fails the request after %s, though busy_timeout is 5s (%v)",
 			time.Since(start).Round(10*time.Millisecond), err)
 	}
-	knownIssue(t, "db-lock-not-waited", problem)
+	if problem != "" {
+		t.Error(problem)
+	}
 }
 
 // The write lock is held past busy_timeout just as the CA answers.
