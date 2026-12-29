@@ -8,9 +8,10 @@ import (
 )
 
 var (
-	ErrLimitReached = errors.New("certificate limit reached")
-	ErrNotPending   = errors.New("certificate is not pending")
-	ErrNotActive    = errors.New("certificate is not active")
+	ErrLimitReached         = errors.New("certificate limit reached")
+	ErrNotPending           = errors.New("certificate is not pending")
+	ErrNotActive            = errors.New("certificate is not active")
+	ErrEmailActiveElsewhere = errors.New("another account holds an active certificate for this email")
 )
 
 type Certificate struct {
@@ -18,6 +19,7 @@ type Certificate struct {
 	UserSub    string
 	DeviceName string
 	Method     string
+	Email      string
 	Status     string
 	Serial     string
 	NotBefore  time.Time
@@ -59,10 +61,26 @@ func (s *Store) ReserveCertificate(ctx context.Context, c Certificate, now, pend
 		if used >= limit {
 			return ErrLimitReached
 		}
+		// An email maps to a single subject. The users table enforces this for
+		// live accounts, but a certificate can outlive an email reassignment,
+		// so refuse to issue when another subject still holds an active,
+		// unexpired certificate for this email.
+		var taken int
+		err = tx.QueryRowContext(ctx, `
+			SELECT COUNT(*) FROM certificates
+			WHERE email IS NOT NULL AND lower(email) = lower(?)
+				AND user_sub <> ? AND status = 'active' AND not_after > ?`,
+			c.Email, c.UserSub, now.Unix()).Scan(&taken)
+		if err != nil {
+			return err
+		}
+		if taken > 0 {
+			return ErrEmailActiveElsewhere
+		}
 		_, err = tx.ExecContext(ctx, `
-			INSERT INTO certificates (id, user_sub, device_name, method, status, created_at)
-			VALUES (?, ?, ?, ?, 'pending', ?)`,
-			c.ID, c.UserSub, c.DeviceName, c.Method, now.Unix())
+			INSERT INTO certificates (id, user_sub, device_name, method, email, status, created_at)
+			VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+			c.ID, c.UserSub, c.DeviceName, c.Method, c.Email, now.Unix())
 		return err
 	})
 }

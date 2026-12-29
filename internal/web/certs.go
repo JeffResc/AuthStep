@@ -124,6 +124,8 @@ func (s *Server) reserveCert(w http.ResponseWriter, r *http.Request, user store.
 		writeJSONError(w, http.StatusBadRequest, "Device name must be 1 to 64 printable characters.")
 	case errors.Is(err, store.ErrLimitReached):
 		writeJSONError(w, http.StatusConflict, "You have reached your certificate limit. Revoke a certificate you no longer use, or ask an administrator to raise your limit.")
+	case errors.Is(err, store.ErrEmailActiveElsewhere):
+		writeJSONError(w, http.StatusConflict, "Another account already holds an active certificate for your email address. Ask an administrator to revoke it.")
 	case err != nil:
 		s.apiFail(w, r, err)
 	default:
