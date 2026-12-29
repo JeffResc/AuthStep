@@ -291,11 +291,15 @@ func (s *Server) renderAdminUser(w http.ResponseWriter, r *http.Request, form li
 	v := adminUserView{limitForm: form, Summary: *sum, DefaultLimit: limit}
 	now := time.Now()
 	for _, c := range list {
-		if c.Status == "pending" {
+		// A pending browser reservation is short-lived and bound to the user's
+		// session. Only surface pending Apple (SCEP) enrolments: a downloaded
+		// profile or device link can still complete one after offboarding, so an
+		// admin must be able to see and cancel it.
+		if c.Status == "pending" && c.Method != "scep" {
 			continue
 		}
 		cv := newCertView(c, now)
-		v.CanRevokeAll = v.CanRevokeAll || c.Status == "active" || c.Status == "issuing"
+		v.CanRevokeAll = v.CanRevokeAll || c.Status == "active" || c.Status == "issuing" || c.Status == "pending"
 		v.Certificates = append(v.Certificates, cv)
 	}
 	d := newPageData(r, sum.Email)
