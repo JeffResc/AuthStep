@@ -4,11 +4,13 @@
   --text: #1b1f24;
   --muted: #5b6470;
   --border: #dde1e6;
+  --control-border: #7d8590;
   --accent: #2457d6;
   --accent-text: #ffffff;
   --ok: #1a7f37;
   --danger: #c62828;
-  --warn: #b26a00;
+  --danger-text: #ffffff;
+  --warn: #a06000;
   --warn-bg: #fff6e5;
   --radius: 10px;
   color-scheme: light dark;
@@ -21,10 +23,12 @@
     --text: #e6e9ed;
     --muted: #9aa3ad;
     --border: #2c323a;
+  --control-border: #737c88;
     --accent: #6c95ff;
     --accent-text: #0b0e12;
     --ok: #4cc26b;
     --danger: #ff6b6b;
+  --danger-text: #0b0e12;
     --warn: #e0a040;
     --warn-bg: #2a2214;
   }
@@ -180,7 +184,7 @@ label { display: block; margin: 1rem 0 0.3rem; font-weight: 600; }
 input {
   width: 100%;
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--text);
@@ -207,7 +211,7 @@ button.button:disabled { opacity: 0.6; cursor: progress; }
 .actions { text-align: right; }
 .actions a { color: var(--danger); }
 
-.button.danger { background: var(--danger); color: #fff; }
+.button.danger { background: var(--danger); color: var(--danger-text); }
 
 fieldset { border: 0; padding: 0; margin: 1rem 0; }
 legend { font-weight: 600; margin-bottom: 0.3rem; }
