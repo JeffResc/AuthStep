@@ -30,7 +30,8 @@ var staticFS embed.FS
 const expiryBanner = 30 * 24 * time.Hour
 
 const csp = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; " +
-	"form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+	"form-action 'self'; frame-ancestors 'none'; base-uri 'none'; " +
+	"require-trusted-types-for 'script'; trusted-types 'none'"
 
 // permissionsPolicy turns off browser features no page uses. Clipboard writing
 // stays on: the new certificate page copies the passphrase.
