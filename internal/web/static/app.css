@@ -39,6 +39,19 @@ body {
   font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* Off screen until it has keyboard focus. */
+.skip-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1;
+  padding: 0.6rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.skip-link:not(:focus) { transform: translateY(-200%); }
+
 .topbar {
   display: flex;
   align-items: center;
@@ -77,6 +90,8 @@ body {
   border-radius: 999px;
   font-size: 0.8rem;
 }
+
+main:focus { outline: none; }
 
 main {
   max-width: 960px;
