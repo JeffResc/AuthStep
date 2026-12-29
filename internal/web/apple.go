@@ -59,6 +59,8 @@ func (s *Server) appleReserve(w http.ResponseWriter, r *http.Request, user store
 		s.render(w, http.StatusBadRequest, "apple", d)
 	case errors.Is(err, store.ErrLimitReached):
 		s.renderError(w, r, http.StatusConflict, "You have reached your certificate limit. Revoke a certificate you no longer use, or ask an administrator to raise your limit.")
+	case errors.Is(err, store.ErrEmailActiveElsewhere):
+		s.renderError(w, r, http.StatusConflict, "Another account already holds an active certificate for your email address. Ask an administrator to revoke it.")
 	case err != nil:
 		s.fail(w, r, err)
 	default:

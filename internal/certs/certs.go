@@ -82,7 +82,7 @@ func (s *Service) Reserve(ctx context.Context, user store.User, deviceName, meth
 		return nil, err
 	}
 	now := s.now()
-	err = s.store.ReserveCertificate(ctx, store.Certificate{ID: id, UserSub: user.Sub, DeviceName: name, Method: method}, now, now.Add(-PendingTTL))
+	err = s.store.ReserveCertificate(ctx, store.Certificate{ID: id, UserSub: user.Sub, DeviceName: name, Method: method, Email: user.Email}, now, now.Add(-PendingTTL))
 	if err != nil {
 		return nil, err
 	}

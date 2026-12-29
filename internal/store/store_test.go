@@ -187,3 +187,51 @@ func TestReserveCountsLiveSCEPChallenge(t *testing.T) {
 		t.Fatalf("after the challenge expired: %v", err)
 	}
 }
+
+func TestReserveRejectsEmailHeldByAnotherSubject(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTest(t)
+	t0 := time.Unix(1_800_000_000, 0)
+	future := t0.Add(365 * 24 * time.Hour)
+	pendingSince := t0.Add(-time.Hour)
+
+	// alice holds an active certificate for alice@example.com.
+	if err := s.UpsertUser(ctx, User{Sub: "sub-alice", Email: "alice@example.com", Name: "Alice", LastLoginAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ReserveCertificate(ctx, Certificate{ID: "cert-alice", UserSub: "sub-alice", DeviceName: "iPhone", Method: "browser", Email: "alice@example.com"}, t0, pendingSince); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ActivateCertificate(ctx, "cert-alice", "serial-alice", t0, future); err != nil {
+		t.Fatal(err)
+	}
+
+	// alice's address is reassigned to a new hire, so alice renames and bob
+	// takes alice@example.com. alice's certificate still carries it.
+	if err := s.UpsertUser(ctx, User{Sub: "sub-alice", Email: "alice.new@example.com", Name: "Alice", LastLoginAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertUser(ctx, User{Sub: "sub-bob", Email: "alice@example.com", Name: "Bob", LastLoginAt: t0}); err != nil {
+		t.Fatal(err)
+	}
+
+	// bob must not get a certificate for an email that alice still holds, even
+	// though the users table now maps it to bob. Case is ignored.
+	err := s.ReserveCertificate(ctx, Certificate{ID: "cert-bob", UserSub: "sub-bob", DeviceName: "Laptop", Method: "browser", Email: "ALICE@example.com"}, t0, pendingSince)
+	if !errors.Is(err, ErrEmailActiveElsewhere) {
+		t.Fatalf("bob reservation while alice holds the email: err = %v, want ErrEmailActiveElsewhere", err)
+	}
+
+	// alice may still add her own second device for the email she holds.
+	if err := s.ReserveCertificate(ctx, Certificate{ID: "cert-alice-2", UserSub: "sub-alice", DeviceName: "iPad", Method: "browser", Email: "alice@example.com"}, t0, pendingSince); err != nil {
+		t.Fatalf("alice second device for her own held email: %v", err)
+	}
+
+	// Once an administrator revokes alice's certificate, bob can enroll.
+	if err := s.RevokeCertificate(ctx, "cert-alice", "sub-admin", "offboarding", t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ReserveCertificate(ctx, Certificate{ID: "cert-bob", UserSub: "sub-bob", DeviceName: "Laptop", Method: "browser", Email: "alice@example.com"}, t0, pendingSince); err != nil {
+		t.Fatalf("bob reservation after alice's certificate was revoked: %v", err)
+	}
+}
