@@ -21,6 +21,9 @@ var migrations embed.FS
 
 var ErrNotFound = errors.New("not found")
 
+// ErrEmailTaken means another subject already holds this email address.
+var ErrEmailTaken = errors.New("email already belongs to another account")
+
 type Store struct {
 	db *sql.DB
 }
@@ -109,13 +112,26 @@ type User struct {
 
 // UpsertUser records a login. cert_limit_override is left unchanged.
 func (s *Store) UpsertUser(ctx context.Context, u User) error {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO users (sub, email, name, is_admin, last_login_at) VALUES (?, ?, ?, ?, ?)
-		ON CONFLICT (sub) DO UPDATE SET
-			email = excluded.email, name = excluded.name,
-			is_admin = excluded.is_admin, last_login_at = excluded.last_login_at`,
-		u.Sub, u.Email, u.Name, u.IsAdmin, u.LastLoginAt.Unix())
-	return err
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		// The email is the identity in issued certificates, so it must map to a
+		// single subject. Reject a login whose email already belongs to another.
+		var other string
+		err := tx.QueryRowContext(ctx,
+			`SELECT sub FROM users WHERE lower(email) = lower(?) AND sub <> ? LIMIT 1`, u.Email, u.Sub).Scan(&other)
+		switch {
+		case err == nil:
+			return ErrEmailTaken
+		case !errors.Is(err, sql.ErrNoRows):
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `
+			INSERT INTO users (sub, email, name, is_admin, last_login_at) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT (sub) DO UPDATE SET
+				email = excluded.email, name = excluded.name,
+				is_admin = excluded.is_admin, last_login_at = excluded.last_login_at`,
+			u.Sub, u.Email, u.Name, u.IsAdmin, u.LastLoginAt.Unix())
+		return err
+	})
 }
 
 type Session struct {

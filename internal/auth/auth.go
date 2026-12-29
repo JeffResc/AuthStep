@@ -221,6 +221,14 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 	now := a.now()
 	user := store.User{Sub: id.Sub, Email: id.Email, Name: id.Name, IsAdmin: slices.Contains(id.Groups, a.adminGroup), LastLoginAt: now}
 	if err := a.store.UpsertUser(r.Context(), user); err != nil {
+		if errors.Is(err, store.ErrEmailTaken) {
+			if err := a.audit.Record(r, audit.Actor{Sub: id.Sub, Email: id.Email}, audit.LoginDenied, id.Sub, map[string]any{"reason": "email already belongs to another account"}); err != nil {
+				a.fail(w, r, err)
+				return
+			}
+			a.Denied(w, r, http.StatusForbidden, "Your email address is already registered to another account. Ask your administrator.")
+			return
+		}
 		a.fail(w, r, err)
 		return
 	}
