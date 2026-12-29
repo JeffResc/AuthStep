@@ -108,6 +108,10 @@ func (s *Service) ProfileByLink(ctx context.Context, code string) ([]byte, error
 	if !ok {
 		return nil, store.ErrNotFound
 	}
+	// Do not use up the link when the profile cannot be signed.
+	if _, err := s.signer.Get(); err != nil {
+		return nil, err
+	}
 	e, err := s.store.UseDeviceLink(ctx, hashChallenge(code), s.now())
 	if err != nil {
 		return nil, err
@@ -141,6 +145,13 @@ func (s *Service) profile(ctx context.Context, rec *store.Certificate, email str
 		return nil, certs.ErrReservationExpired
 	}
 
+	// Load the signing pair before the challenge is stored: a record gets only
+	// one challenge, so a failure after that uses up the request.
+	pair, chain, err := s.signer.Chain()
+	if err != nil {
+		return nil, err
+	}
+
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return nil, err
@@ -158,10 +169,6 @@ func (s *Service) profile(ctx context.Context, rec *store.Certificate, email str
 		ProfileUUID: certID, PayloadUUID: payloadUUID, DeviceName: rec.DeviceName, URL: s.scepURL,
 		Challenge: challenge, Email: email, DeviceURI: certs.DeviceURI(certID),
 	})
-	if err != nil {
-		return nil, err
-	}
-	pair, chain, err := s.signer.Chain()
 	if err != nil {
 		return nil, err
 	}
