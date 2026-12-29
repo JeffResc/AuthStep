@@ -97,3 +97,27 @@ func TestSessionRequiresUser(t *testing.T) {
 		t.Fatal("session for unknown user was accepted; foreign keys are not enforced")
 	}
 }
+
+func TestUpsertUserRejectsDuplicateEmail(t *testing.T) {
+	ctx := context.Background()
+	s, _ := openTest(t)
+	now := time.Unix(1_800_000_000, 0)
+	if err := s.UpsertUser(ctx, User{Sub: "sub-1", Email: "alice@example.com", Name: "Alice", LastLoginAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	// A different subject with the same email (any case) is rejected.
+	if err := s.UpsertUser(ctx, User{Sub: "sub-2", Email: "ALICE@example.com", Name: "Mallory", LastLoginAt: now}); !errors.Is(err, ErrEmailTaken) {
+		t.Fatalf("duplicate email: err = %v, want ErrEmailTaken", err)
+	}
+	// The original subject can still log in and update its own record.
+	if err := s.UpsertUser(ctx, User{Sub: "sub-1", Email: "alice@example.com", Name: "Alice R", LastLoginAt: now}); err != nil {
+		t.Fatalf("re-login of the owning subject: %v", err)
+	}
+	// Once the owner moves to a new email, the old one is free for another subject.
+	if err := s.UpsertUser(ctx, User{Sub: "sub-1", Email: "alice.r@example.com", Name: "Alice R", LastLoginAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertUser(ctx, User{Sub: "sub-2", Email: "alice@example.com", Name: "Someone", LastLoginAt: now}); err != nil {
+		t.Fatalf("email freed by the owner moving away: %v", err)
+	}
+}
