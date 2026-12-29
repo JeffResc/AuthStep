@@ -132,7 +132,9 @@ func TestCAHangs(t *testing.T) {
 	} else if r.status < 500 {
 		t.Errorf("got %d", r.status)
 	}
-	knownIssue(t, "ca-hang-empty-reply", problem)
+	if problem != "" {
+		t.Error(problem)
+	}
 }
 
 // The CA revokes but its answer is lost. Trying again must converge.

@@ -117,8 +117,10 @@ func run(log *slog.Logger) error {
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      30 * time.Second,
-		IdleTimeout:       2 * time.Minute,
+		// Longer than the step-ca client's 30s timeout, so that a timeout
+		// there still reaches the user as an error message.
+		WriteTimeout: 60 * time.Second,
+		IdleTimeout:  2 * time.Minute,
 	}
 	errc := make(chan error, 2)
 	go func() {
