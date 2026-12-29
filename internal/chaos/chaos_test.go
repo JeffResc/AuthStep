@@ -474,7 +474,9 @@ func TestIdPTokenEndpointHangs(t *testing.T) {
 	} else if r.status < 400 {
 		t.Errorf("got %d", r.status)
 	}
-	knownIssue(t, "idp-hang-no-timeout", problem)
+	if problem != "" {
+		t.Error(problem)
+	}
 }
 
 func TestIdPDownAtStartup(t *testing.T) {
