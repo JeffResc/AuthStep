@@ -97,8 +97,42 @@ func New(a *auth.Auth, c *certs.Service, sc *scep.Service, st *store.Store, rec 
 	mux.HandleFunc("POST /admin/certs/{id}/revoke", s.requireAdmin(s.adminRevoke))
 	mux.HandleFunc("GET /admin/audit", s.requireAdmin(s.adminAudit))
 
-	return s.securityHeaders(a.Session(a.CSRF(mux))), nil
+	return s.securityHeaders(a.Session(a.CSRF(s.errorPages(mux)))), nil
 }
+
+// errorPages renders the error page for requests that match no route, which
+// the mux would answer in plain text.
+func (s *Server) errorPages(mux *http.ServeMux) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h, pattern := mux.Handler(r)
+		if pattern != "" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		// Without a pattern, h is the mux's own 404, 405 or path redirect.
+		probe := statusProbe{header: http.Header{}}
+		h.ServeHTTP(&probe, r)
+		switch probe.status {
+		case http.StatusNotFound:
+			s.renderError(w, r, probe.status, "This page does not exist. Check the address.")
+		case http.StatusMethodNotAllowed:
+			w.Header().Set("Allow", probe.header.Get("Allow"))
+			s.renderError(w, r, probe.status, "This address cannot be opened directly.")
+		default:
+			mux.ServeHTTP(w, r)
+		}
+	})
+}
+
+// statusProbe records a handler's status and headers and drops the body.
+type statusProbe struct {
+	header http.Header
+	status int
+}
+
+func (p *statusProbe) Header() http.Header         { return p.header }
+func (p *statusProbe) Write(b []byte) (int, error) { return len(b), nil }
+func (p *statusProbe) WriteHeader(status int)      { p.status = status }
 
 func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
