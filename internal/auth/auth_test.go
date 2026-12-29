@@ -485,3 +485,26 @@ func TestLoginReturnsToNext(t *testing.T) {
 		}
 	}
 }
+
+func TestLoginDeniedWhenEmailBelongsToAnotherSubject(t *testing.T) {
+	e := newEnv(t, member("authstep-users"))
+	if code, _ := e.login(t); code != http.StatusOK {
+		t.Fatalf("first subject login: got %d, want 200", code)
+	}
+	// A second subject presents the same email.
+	e.idp.Claims = map[string]any{
+		"sub": "user-2", "email": "alice@example.com", "email_verified": true,
+		"name": "Mallory", "groups": []any{"authstep-users"},
+	}
+	e.client.Jar, _ = cookiejar.New(nil) // a fresh client, no existing session
+	if code, _ := e.login(t); code != http.StatusForbidden {
+		t.Fatalf("second subject with the same email: got %d, want 403", code)
+	}
+	entries, err := e.store.ListAuditEntries(context.Background(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries[0].Action != audit.LoginDenied || entries[0].ActorSub != "user-2" {
+		t.Fatalf("latest audit entry = %+v, want a login_denied by user-2", entries[0])
+	}
+}
