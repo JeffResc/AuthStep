@@ -5,9 +5,12 @@
   <form method="post" action="/admin/limit" class="inline-form">
     <input type="hidden" name="csrf_token" value="{{.CSRF}}">
     <label for="default-limit">Default certificate limit</label>
-    <input id="default-limit" name="limit" type="number" min="0" max="1000" value="{{.View.DefaultLimit}}" required>
+    <input id="default-limit" name="limit" type="number" min="0" max="1000" required
+           value="{{if .View.LimitError}}{{.View.LimitInput}}{{else}}{{.View.DefaultLimit}}{{end}}"
+           {{- if .View.LimitError}} aria-invalid="true" aria-describedby="limit-error" autofocus{{end}}>
     <button type="submit" class="button secondary">Save</button>
   </form>
+  {{with .View.LimitError}}<p id="limit-error" class="error">{{.}}</p>{{end}}
 
   {{if .View.Users}}
   <div class="table-scroll">

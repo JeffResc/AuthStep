@@ -155,12 +155,33 @@ func (s *Server) revokeFailed(w http.ResponseWriter, r *http.Request, err error)
 
 // ---- Users and limits ----
 
+const limitRange = "The limit must be between 0 and 1000."
+
+// limitForm holds a refused limit and why it was refused, to show the form
+// again. It is empty when the page is first opened.
+type limitForm struct {
+	LimitInput string
+	LimitError string
+}
+
+func (f limitForm) status() int {
+	if f.LimitError != "" {
+		return http.StatusBadRequest
+	}
+	return http.StatusOK
+}
+
 type adminUsersView struct {
+	limitForm
 	DefaultLimit int
 	Users        []store.UserSummary
 }
 
 func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request, _ store.User) {
+	s.renderAdminUsers(w, r, limitForm{})
+}
+
+func (s *Server) renderAdminUsers(w http.ResponseWriter, r *http.Request, form limitForm) {
 	limit, err := s.store.DefaultCertLimit(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
@@ -172,18 +193,24 @@ func (s *Server) adminUsers(w http.ResponseWriter, r *http.Request, _ store.User
 		return
 	}
 	d := newPageData(r, "Users")
-	d.View = adminUsersView{DefaultLimit: limit, Users: users}
-	s.render(w, http.StatusOK, "admin_users", d)
+	d.View = adminUsersView{limitForm: form, DefaultLimit: limit, Users: users}
+	s.render(w, form.status(), "admin_users", d)
 }
 
 func (s *Server) adminSetDefaultLimit(w http.ResponseWriter, r *http.Request, user store.User) {
-	limit, err := strconv.Atoi(strings.TrimSpace(r.PostFormValue("limit")))
+	input := strings.TrimSpace(r.PostFormValue("limit"))
+	limit, err := strconv.Atoi(input)
 	if err != nil {
-		s.renderError(w, r, http.StatusBadRequest, "The limit must be a whole number.")
+		s.renderAdminUsers(w, r, limitForm{input, "The limit must be a whole number."})
 		return
 	}
-	if err := s.store.SetDefaultCertLimit(r.Context(), limit); err != nil {
-		s.limitFailed(w, r, err)
+	err = s.store.SetDefaultCertLimit(r.Context(), limit)
+	if errors.Is(err, store.ErrInvalidLimit) {
+		s.renderAdminUsers(w, r, limitForm{input, limitRange})
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
 		return
 	}
 	if err := s.audit.Record(r, actor(user), audit.DefaultLimitSet, "default", map[string]any{"limit": limit}); err != nil {
@@ -194,6 +221,7 @@ func (s *Server) adminSetDefaultLimit(w http.ResponseWriter, r *http.Request, us
 }
 
 type adminUserView struct {
+	limitForm
 	Summary      store.UserSummary
 	DefaultLimit int
 	Certificates []certView
@@ -201,6 +229,10 @@ type adminUserView struct {
 }
 
 func (s *Server) adminUser(w http.ResponseWriter, r *http.Request, _ store.User) {
+	s.renderAdminUser(w, r, limitForm{})
+}
+
+func (s *Server) renderAdminUser(w http.ResponseWriter, r *http.Request, form limitForm) {
 	sub := r.PathValue("sub")
 	sum, ok := s.loadUser(w, r, sub)
 	if !ok {
@@ -216,7 +248,7 @@ func (s *Server) adminUser(w http.ResponseWriter, r *http.Request, _ store.User)
 		s.fail(w, r, err)
 		return
 	}
-	v := adminUserView{Summary: *sum, DefaultLimit: limit}
+	v := adminUserView{limitForm: form, Summary: *sum, DefaultLimit: limit}
 	now := time.Now()
 	for _, c := range list {
 		if c.Status == "pending" {
@@ -228,22 +260,31 @@ func (s *Server) adminUser(w http.ResponseWriter, r *http.Request, _ store.User)
 	}
 	d := newPageData(r, sum.Email)
 	d.View = v
-	s.render(w, http.StatusOK, "admin_user", d)
+	s.render(w, form.status(), "admin_user", d)
 }
 
 func (s *Server) adminSetUserLimit(w http.ResponseWriter, r *http.Request, user store.User) {
 	sub := r.PathValue("sub")
+	input := strings.TrimSpace(r.PostFormValue("limit"))
 	var limit *int
-	if v := strings.TrimSpace(r.PostFormValue("limit")); v != "" {
-		n, err := strconv.Atoi(v)
+	if input != "" {
+		n, err := strconv.Atoi(input)
 		if err != nil {
-			s.renderError(w, r, http.StatusBadRequest, "The limit must be a whole number, or empty to use the default.")
+			s.renderAdminUser(w, r, limitForm{input, "The limit must be a whole number, or empty to use the default."})
 			return
 		}
 		limit = &n
 	}
-	if err := s.store.SetUserCertLimit(r.Context(), sub, limit); err != nil {
-		s.limitFailed(w, r, err)
+	err := s.store.SetUserCertLimit(r.Context(), sub, limit)
+	switch {
+	case errors.Is(err, store.ErrInvalidLimit):
+		s.renderAdminUser(w, r, limitForm{input, limitRange})
+		return
+	case errors.Is(err, store.ErrNotFound):
+		s.renderError(w, r, http.StatusNotFound, "User not found.")
+		return
+	case err != nil:
+		s.fail(w, r, err)
 		return
 	}
 	var logged any // null in the audit log means "use the default"
@@ -255,17 +296,6 @@ func (s *Server) adminSetUserLimit(w http.ResponseWriter, r *http.Request, user 
 		return
 	}
 	http.Redirect(w, r, adminUserPath(sub), http.StatusSeeOther)
-}
-
-func (s *Server) limitFailed(w http.ResponseWriter, r *http.Request, err error) {
-	switch {
-	case errors.Is(err, store.ErrInvalidLimit):
-		s.renderError(w, r, http.StatusBadRequest, "The limit must be between 0 and 1000.")
-	case errors.Is(err, store.ErrNotFound):
-		s.renderError(w, r, http.StatusNotFound, "User not found.")
-	default:
-		s.fail(w, r, err)
-	}
 }
 
 func (s *Server) adminConfirmRevokeAll(w http.ResponseWriter, r *http.Request, _ store.User) {
