@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
@@ -144,6 +145,9 @@ func (s *Server) issueCert(w http.ResponseWriter, r *http.Request, user store.Us
 		return
 	}
 
+	// Finish even if the browser goes away: step-ca may already have signed,
+	// and the certificate must then be recorded and audited.
+	r = r.WithContext(context.WithoutCancel(r.Context()))
 	signed, err := s.certs.Issue(r.Context(), user, r.PathValue("id"), der)
 	var caErr *ca.Error
 	switch {

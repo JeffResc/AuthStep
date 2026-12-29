@@ -104,8 +104,11 @@ func TestClientDisconnectsDuringIssuance(t *testing.T) {
 		t.Fatal("the request was not cancelled")
 	}
 	// Give AuthStep time to finish if it carries on without the client.
-	eventually(3*time.Second, func() bool { return e.certStatus(id) == "active" })
-	knownIssue(t, "orphan-client-disconnect", e.orphanProblem(id))
+	audited := func() bool { return len(e.query(`SELECT id FROM audit_log WHERE action = 'cert_issued'`)) == 1 }
+	if !eventually(3*time.Second, audited) {
+		t.Error("the issued certificate is not in the audit log")
+	}
+	e.wantConsistent()
 }
 
 // A CA that accepts connections and never answers.
