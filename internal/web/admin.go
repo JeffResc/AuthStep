@@ -225,7 +225,8 @@ type adminUserView struct {
 	Summary      store.UserSummary
 	DefaultLimit int
 	Certificates []certView
-	HasActive    bool
+	// CanRevokeAll is set when a certificate is, or may become, active.
+	CanRevokeAll bool
 }
 
 func (s *Server) adminUser(w http.ResponseWriter, r *http.Request, _ store.User) {
@@ -255,7 +256,7 @@ func (s *Server) renderAdminUser(w http.ResponseWriter, r *http.Request, form li
 			continue
 		}
 		cv := newCertView(c, now)
-		v.HasActive = v.HasActive || c.Status == "active"
+		v.CanRevokeAll = v.CanRevokeAll || c.Status == "active" || c.Status == "issuing"
 		v.Certificates = append(v.Certificates, cv)
 	}
 	d := newPageData(r, sum.Email)
@@ -330,6 +331,26 @@ func (s *Server) adminRevokeAll(w http.ResponseWriter, r *http.Request, user sto
 	}
 	if revokeErr != nil {
 		s.revokeFailed(w, r, revokeErr)
+		return
+	}
+	// step-ca may have signed a certificate for these and AuthStep does not
+	// know its serial, so do not report that everything is revoked.
+	list, err := s.store.ListUserCertificates(r.Context(), sub)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var open []string
+	for _, c := range list {
+		if c.Status == "issuing" {
+			open = append(open, fmt.Sprintf("%s (%s)", c.DeviceName, certs.DeviceURI(c.ID)))
+		}
+	}
+	if len(open) > 0 {
+		s.renderError(w, r, http.StatusConflict, fmt.Sprintf(
+			"All active certificates are revoked, but AuthStep does not know the outcome of these requests: %s. "+
+				"The device may hold a valid certificate. If the request becomes active here, use Revoke all again. If it does not, revoke the certificate at step-ca.",
+			strings.Join(open, ", ")))
 		return
 	}
 	http.Redirect(w, r, adminUserPath(sub), http.StatusSeeOther)

@@ -361,12 +361,15 @@ func TestNotifyLostThenOffboard(t *testing.T) {
 	e.kill()
 	e.ca.issue(csrFor(u.email, id))
 	e.start()
-	r := admin.post("/admin/users/alice/revoke-all", "")
-	problem := e.orphanProblem(id)
-	if problem != "" && r.status == http.StatusSeeOther {
-		problem += "; revoke-all reports success while the device's certificate stays valid"
+	if !strings.Contains(admin.get("/admin/users/alice").body, "/revoke-all") {
+		t.Error("the user page does not offer Revoke all")
 	}
-	knownIssue(t, "offboard-misses-scep-cert", problem)
+	// AuthStep never learned the serial, so it cannot revoke the certificate.
+	// It must say so and name the device.
+	r := admin.post("/admin/users/alice/revoke-all", "")
+	if r.status != http.StatusConflict || !strings.Contains(r.body, "urn:authstep:device:"+id) {
+		t.Errorf("revoke-all hides the unresolved request: %d %s", r.status, r.body)
+	}
 }
 
 // The profile signing pair is unreadable for a moment, as in a botched
