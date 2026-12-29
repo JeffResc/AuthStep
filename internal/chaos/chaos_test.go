@@ -375,6 +375,10 @@ func TestSigningKeyBroken(t *testing.T) {
 	e := startEnv(t)
 	u := e.login("alice")
 	id := u.appleReserve()
+	link := regexp.MustCompile(`/tv/[0-9A-Z]{4}-[0-9A-Z]{4}`).FindString(u.post("/certs/"+u.appleReserve()+"/tv", "").body)
+	if link == "" {
+		t.Fatal("no Apple TV link")
+	}
 	key := filepath.Join(e.pki.dir, "signer.key")
 	good := must(os.ReadFile(key))
 	if err := os.WriteFile(key, []byte("torn write"), 0o600); err != nil {
@@ -382,6 +386,9 @@ func TestSigningKeyBroken(t *testing.T) {
 	}
 	if r := u.get("/certs/" + id + "/apple.mobileconfig"); r.status != http.StatusInternalServerError {
 		t.Fatalf("got %d, want 500", r.status)
+	}
+	if r := u.get(link); r.status != http.StatusInternalServerError {
+		t.Fatalf("Apple TV link: got %d, want 500", r.status)
 	}
 	if err := os.WriteFile(key, good, 0o600); err != nil {
 		t.Fatal(err)
@@ -392,7 +399,12 @@ func TestSigningKeyBroken(t *testing.T) {
 		problem = fmt.Sprintf("the retry gets %d (already downloaded: %v) though no profile was ever served",
 			r.status, strings.Contains(r.body, "already downloaded"))
 	}
-	knownIssue(t, "profile-burned-by-key-error", problem)
+	if r := u.get(link); r.status != http.StatusOK {
+		t.Errorf("the Apple TV link gets %d after the key is back", r.status)
+	}
+	if problem != "" {
+		t.Error(problem)
+	}
 }
 
 // ---- Database ----
