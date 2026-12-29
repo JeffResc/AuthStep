@@ -154,6 +154,14 @@ func (s *Server) issueCert(w http.ResponseWriter, r *http.Request, user store.Us
 	case errors.Is(err, certs.ErrInvalidCSR):
 		s.log.Warn("csr rejected", "sub", user.Sub, "err", err)
 		writeJSONError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, certs.ErrUnconfirmed):
+		uri := certs.DeviceURI(r.PathValue("id"))
+		s.log.Error("step-ca may have issued a certificate that is not recorded", "sub", user.Sub, "device_uri", uri, "err", err)
+		if err := s.audit.Record(r, actor(user), audit.CertUnconfirmed, r.PathValue("id"), map[string]any{"device_uri": uri}); err != nil {
+			s.apiFail(w, r, err)
+			return
+		}
+		writeJSONError(w, http.StatusBadGateway, "The certificate authority did not confirm the request. Start again.")
 	case errors.As(err, &caErr):
 		s.log.Error("step-ca refused to sign", "sub", user.Sub, "status", caErr.Status, "message", caErr.Message)
 		writeJSONError(w, http.StatusBadGateway, "The certificate authority refused the request. Try again later.")

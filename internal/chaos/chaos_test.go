@@ -48,15 +48,35 @@ func TestCAFailsBeforeSigning(t *testing.T) {
 	e.wantConsistent()
 }
 
+// The CA signs but its answer is lost. Nobody can know the serial, but the
+// admin must be told.
 func TestCASignResponseLost(t *testing.T) {
 	e := startEnv(t)
 	u := e.login("alice")
 	e.ca.set(loseResponse, nil)
 	id := u.mustReserve()
+	r, err := u.issue(bg, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.status != http.StatusBadGateway {
+		t.Errorf("got %d %s, want 502", r.status, r.body)
+	}
+	if s := e.certStatus(id); s != "issuing" {
+		t.Errorf("record is %q, want issuing so that it shows as unconfirmed", s)
+	}
+	if n := len(e.query(`SELECT id FROM audit_log WHERE action = 'cert_unconfirmed' AND target = ?`, id)); n != 1 {
+		t.Errorf("%d cert_unconfirmed audit entries, want 1", n)
+	}
+	// A definite refusal is not flagged.
+	e.ca.set(status(403, `{"message":"no"}`), nil)
+	id = u.mustReserve()
 	if _, err := u.issue(bg, id); err != nil {
 		t.Fatal(err)
 	}
-	knownIssue(t, "orphan-lost-response", e.orphanProblem(id))
+	if s := e.certStatus(id); s != "failed" {
+		t.Errorf("refused record is %q, want failed", s)
+	}
 }
 
 // orphanProblem describes the orphans that record id's issuance left, and

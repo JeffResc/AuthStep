@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -196,6 +197,17 @@ type Error struct {
 }
 
 func (e *Error) Error() string { return fmt.Sprintf("step-ca: %d %s", e.Status, e.Message) }
+
+// Refused reports whether err shows that step-ca did not do what was asked:
+// it answered with an error, or could not be reached at all. After any other
+// error it may have done it.
+func Refused(err error) bool {
+	var (
+		caErr *Error
+		opErr *net.OpError
+	)
+	return errors.As(err, &caErr) || errors.As(err, &opErr) && opErr.Op == "dial"
+}
 
 func (c *Client) post(ctx context.Context, path string, body, out any) error {
 	b, err := json.Marshal(body)

@@ -38,6 +38,8 @@ var (
 	ErrInvalidDeviceName  = errors.New("device name must be 1 to 64 printable characters")
 	ErrReservationExpired = errors.New("this request expired; start again")
 	ErrInvalidCSR         = errors.New("invalid certificate request")
+	// ErrUnconfirmed means step-ca may have signed, but its answer was lost.
+	ErrUnconfirmed = errors.New("step-ca did not confirm whether it issued the certificate")
 )
 
 var oidSubjectAltName = asn1.ObjectIdentifier{2, 5, 29, 17}
@@ -117,6 +119,10 @@ func (s *Service) Issue(ctx context.Context, user store.User, id string, csrDER 
 		return nil, err
 	}
 	signed, err := s.ca.Sign(ctx, csr.Raw, user.Email, []string{user.Email, uri}, Validity)
+	if err != nil && !ca.Refused(err) {
+		// The record stays issuing, because the certificate may exist.
+		return nil, fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+	}
 	if err != nil {
 		if ferr := s.store.FailCertificate(context.WithoutCancel(ctx), id); ferr != nil {
 			s.log.Error("mark certificate failed", "id", id, "sub", user.Sub, "err", ferr)

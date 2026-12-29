@@ -20,6 +20,9 @@ const (
 	CertIssued  = "cert_issued"
 	CertRevoked = "cert_revoked"
 	CertFailed  = "cert_failed"
+	// CertUnconfirmed is a request that step-ca may have signed, but whose
+	// answer was lost.
+	CertUnconfirmed = "cert_unconfirmed"
 	// CertCancelled is an Apple enrolment cancelled before the device enrolled.
 	CertCancelled   = "cert_request_cancelled"
 	DefaultLimitSet = "limit_default_set"

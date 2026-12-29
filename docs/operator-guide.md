@@ -194,7 +194,7 @@ List only the ingress controller's addresses. A whole cluster pod CIDR (k3s defa
 
 ### Unconfirmed certificates
 
-If AuthStep stops while step-ca signs a certificate, or never receives step-ca's report about an Apple device, it does not know whether the certificate exists. After one hour the request shows as **Unconfirmed** on the user's page. Look for the device URI shown there (a SAN of the certificate) at step-ca. If the certificate exists, revoke it with `step ca revoke <serial>`. Then select **Close**.
+If AuthStep stops while step-ca signs a certificate, loses step-ca's answer (audit event `cert_unconfirmed`), or never receives step-ca's report about an Apple device, it does not know whether the certificate exists. After one hour the request shows as **Unconfirmed** on the user's page. Look for the device URI shown there (a SAN of the certificate) at step-ca. If the certificate exists, revoke it with `step ca revoke <serial>`. Then select **Close**.
 
 ## 7. Email
 
