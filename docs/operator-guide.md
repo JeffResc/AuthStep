@@ -105,6 +105,8 @@ helm install step-certificates step-certificates --repo https://smallstep.github
 
 Apple devices must reach `https://ca.example.com/scep/authstep-scep` and trust its TLS certificate, so expose step-ca's `/scep/` and `/1.0/crl` paths through an Ingress with a publicly trusted certificate. step-ca itself serves HTTPS on port 9000 (service port 443), so the Ingress needs an HTTPS backend; how to set that depends on your controller.
 
+Terminate the SCEP connection at a buffering HTTP proxy. The Ingress above (for example nginx) reads the full response from step-ca before it answers the device, so the device cannot affect step-ca's connection. Do not expose the SCEP endpoint on a path that ends at step-ca itself — a TLS passthrough Ingress, an L4 or TCP load balancer, a NodePort, or direct pod access. On such a path, step-ca issues the NOTIFYING webhook to AuthStep on the device's connection, so a device that disconnects right after it sends its request makes step-ca drop that webhook. step-ca still signs the certificate, but AuthStep never records the serial number, so **Revoke all** cannot revoke it. The request then shows as **Unconfirmed** (see section 6) and **Revoke all** lists it for manual revocation at step-ca (see section 8). Also restrict network access to step-ca's SCEP port with a NetworkPolicy, so only the proxy can reach it.
+
 ## 3. AuthStep
 
 ### Secrets

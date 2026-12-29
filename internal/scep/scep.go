@@ -250,6 +250,13 @@ func (s *Service) Notify(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	// step-ca delivers this webhook on the enrolling SCEP client's request
+	// context, which is cancelled if that client disconnects. Detach from it so
+	// a notification AuthStep has begun to process still records the
+	// certificate (or revokes it) and completes its audit, as the browser
+	// issuance path does. This does not recover a notification step-ca never
+	// manages to send; see the deployment note in the operator guide.
+	r = r.WithContext(context.WithoutCancel(r.Context()))
 	e, err := s.store.EnrolmentByTransaction(r.Context(), req.SCEPTransactionID)
 	if errors.Is(err, store.ErrNotFound) {
 		s.log.Warn("scep notification for unknown transaction", "transaction", req.SCEPTransactionID)
