@@ -346,7 +346,7 @@ func (s *Server) adminConfirmRevokeAll(w http.ResponseWriter, r *http.Request, _
 	d := newPageData(r, "Revoke all certificates")
 	d.View = confirmView{
 		Heading: "Revoke all certificates",
-		Body: fmt.Sprintf("Revoke all %d active certificates of %s? Use this when someone leaves. They can still sign in if the identity provider allows it.",
+		Body: fmt.Sprintf("Revoke all %d active certificates of %s and end their active sessions? Use this when someone leaves. They can sign in again only if the identity provider still allows it.",
 			sum.ActiveCerts, sum.Email),
 		Action: adminUserPath(sum.Sub) + "/revoke-all",
 		Button: "Revoke all",

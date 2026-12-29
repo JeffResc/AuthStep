@@ -485,3 +485,36 @@ func TestLoginReturnsToNext(t *testing.T) {
 		}
 	}
 }
+
+func TestDeniedLoginEndsExistingSession(t *testing.T) {
+	e := newEnv(t, member("authstep-users"))
+	if code, _ := e.login(t); code != http.StatusOK {
+		t.Fatalf("initial login: got %d, want 200", code)
+	}
+	first := e.sessionCookie(t)
+	if first == "" {
+		t.Fatal("no session after a successful login")
+	}
+	// The user is removed from the issuer group, so their next login is denied.
+	e.idp.Claims = member("other")
+	if code, _ := e.login(t); code != http.StatusForbidden {
+		t.Fatalf("denied login: got %d, want 403", code)
+	}
+	// The session they already held must no longer be valid.
+	req, _ := http.NewRequest(http.MethodGet, e.app.URL+"/", nil)
+	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: first})
+	resp, err := e.app.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(b)) != "anonymous" {
+		t.Fatalf("old session still valid after denied login: %q", b)
+	}
+}

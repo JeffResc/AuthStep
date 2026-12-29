@@ -554,3 +554,17 @@ func TestListShowsAppleEnrolmentsWhileTheyCanComplete(t *testing.T) {
 		t.Fatalf("list = %v, want it gone once it can no longer complete", got)
 	}
 }
+
+func TestRevokeAllEndsSessions(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	if err := e.st.CreateSession(ctx, "h-alice", e.user.Sub, "csrf", e.clock); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.RevokeAll(ctx, e.user.Sub, "sub-admin"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.st.SessionByHash(ctx, "h-alice"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("session after revoke-all: err = %v, want ErrNotFound", err)
+	}
+}

@@ -167,6 +167,13 @@ func (s *Store) DeleteSession(ctx context.Context, idHash string) error {
 	return err
 }
 
+// DeleteUserSessions removes every session of userSub, so revoking a user's
+// access also ends their live sessions.
+func (s *Store) DeleteUserSessions(ctx context.Context, userSub string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE user_sub = ?`, userSub)
+	return err
+}
+
 // DeleteExpiredSessions removes sessions idle since before idleBefore or
 // created before createdBefore.
 func (s *Store) DeleteExpiredSessions(ctx context.Context, idleBefore, createdBefore time.Time) (int64, error) {

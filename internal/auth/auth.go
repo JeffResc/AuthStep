@@ -209,6 +209,11 @@ func (a *Auth) Callback(w http.ResponseWriter, r *http.Request) {
 			a.fail(w, r, err)
 			return
 		}
+		// A user whose access was withdrawn must not keep an existing session.
+		if err := a.store.DeleteUserSessions(r.Context(), id.Sub); err != nil {
+			a.fail(w, r, err)
+			return
+		}
 		a.Denied(w, r, http.StatusForbidden, "Your account is not allowed to use AuthStep. Ask your administrator for access.")
 		return
 	}

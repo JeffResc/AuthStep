@@ -204,6 +204,6 @@ Set `smtp.addr` to enable email. Port 465 uses implicit TLS; other ports must of
 
 ## 8. Offboarding
 
-Use **Revoke all** on the user's page. It revokes every active certificate and cancels Apple profiles that are not installed yet.
+Use **Revoke all** on the user's page. It ends the user's active sessions, revokes every active certificate, and cancels Apple profiles that are not installed yet. Removing the user from the group in the identity provider also ends their sessions the next time they try to use AuthStep.
 
 step-ca reports a certificate that it issued to an Apple device only once. If AuthStep does not receive that report, for example during a restart, it does not know the serial number and cannot revoke the certificate. **Revoke all** then lists the affected requests with their device URI (`urn:authstep:device:…`), which is a SAN of the certificate. Find the serial number at step-ca and revoke it there with `step ca revoke <serial>`.
