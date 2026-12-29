@@ -163,7 +163,9 @@ func TestAdminDisconnectsDuringRevokeAll(t *testing.T) {
 	if n := audited(); n < revoked {
 		problem = fmt.Sprintf("%d certificate(s) revoked, %d revocation(s) in the audit log", revoked, n)
 	}
-	knownIssue(t, "revoke-all-unaudited", problem)
+	if problem != "" {
+		t.Error(problem)
+	}
 }
 
 // ---- Crashes and restarts ----
