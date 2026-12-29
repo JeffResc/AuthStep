@@ -61,16 +61,27 @@ func newCertView(c store.Certificate, now time.Time) certView {
 	return v
 }
 
-// requirePage sends signed-out users to sign in, then back to this page.
+// requirePage sends signed-out users to sign in, then back to this page, or
+// to the start page when this path only accepts form posts.
 func (s *Server) requirePage(h func(http.ResponseWriter, *http.Request, store.User)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess := auth.SessionFrom(r.Context())
 		if sess == nil {
-			http.Redirect(w, r, "/auth/login?next="+url.QueryEscape(r.URL.RequestURI()), http.StatusFound)
+			http.Redirect(w, r, "/auth/login?next="+url.QueryEscape(s.returnPath(r)), http.StatusFound)
 			return
 		}
 		h(w, r, sess.User)
 	}
+}
+
+// returnPath is where to go after signing in. The browser follows it with a
+// GET, which a form-only path would refuse.
+func (s *Server) returnPath(r *http.Request) string {
+	get := &http.Request{Method: http.MethodGet, Host: r.Host, URL: r.URL}
+	if _, pattern := s.mux.Handler(get); pattern == "" {
+		return "/"
+	}
+	return r.URL.RequestURI()
 }
 
 // requireAPI answers 401 for signed-out users. CSRF is enforced by the
