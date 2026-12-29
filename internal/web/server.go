@@ -40,6 +40,7 @@ type Server struct {
 	audit *audit.Recorder
 	log   *slog.Logger
 	pages map[string]*template.Template
+	mux   *http.ServeMux
 	hsts  bool
 	// baseURL is the public URL without a trailing slash.
 	baseURL string
@@ -66,6 +67,7 @@ func New(a *auth.Auth, c *certs.Service, sc *scep.Service, st *store.Store, rec 
 	}
 
 	mux := http.NewServeMux()
+	s.mux = mux
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok")) })
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /{$}", s.home)
