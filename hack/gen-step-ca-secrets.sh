@@ -117,9 +117,9 @@ scep_tpl=$(printf '{"subject": {"commonName": {{ toJson .Webhooks.authstep.email
 jq --arg crl "$crl_url" --arg ct "$client_tpl" --arg st "$scep_tpl" --arg wh "https://$authstep_svc:9443" '
   .crl = {enabled: true, generateOnRevoke: true, idpURL: $crl} |
   (.authority.provisioners[] | select(.name == "authstep-jwk")) |= (
-    .claims = {defaultTLSCertDuration: "8760h", maxTLSCertDuration: "8784h"} | .options.x509 = {template: $ct}) |
+    .claims = {defaultTLSCertDuration: "8760h", maxTLSCertDuration: "8784h", disableRenewal: true} | .options.x509 = {template: $ct}) |
   (.authority.provisioners[] | select(.name == "authstep-scep")) |= (
-    .claims = {defaultTLSCertDuration: "8760h", maxTLSCertDuration: "8784h"} | .options.x509 = {template: $st} |
+    .claims = {defaultTLSCertDuration: "8760h", maxTLSCertDuration: "8784h", disableRenewal: true} | .options.x509 = {template: $st} |
     .options.webhooks = [
       {id: "authstep-challenge", name: "authstep", kind: "SCEPCHALLENGE", certType: "X509", url: ($wh + "/scep/challenge")},
       {id: "authstep-notify", name: "authstep-notify", kind: "NOTIFYING", certType: "X509", url: ($wh + "/scep/notify")}])

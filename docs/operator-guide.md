@@ -50,7 +50,9 @@ Start from the `ca.json` that `step ca init` creates, then make these changes. `
     --scep-decrypter-key-password-file ra-pass.txt --ca-config ca.json
   ```
   The SCEP RA certificate must be RSA; the intermediate can stay EC. The RA key ends up (encrypted) inside `ca.json`, so keep `ca.json` in a Secret.
-- On both provisioners set `"claims": {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h"}`. The default maximum is 24h.
+- On both provisioners set `"claims": {"defaultTLSCertDuration": "8760h", "maxTLSCertDuration": "8784h", "disableRenewal": true}`. The default maximum is 24h. Without `disableRenewal`, anyone who holds a browser certificate and can reach step-ca's `/1.0/renew` can get a new one with a serial number that AuthStep does not know, and **Revoke all** does not revoke it.
+
+  If you installed AuthStep 0.1.5 or earlier, your `ca.json` does not have `disableRenewal`, and an AuthStep upgrade does not add it. Add it to both provisioners and restart step-ca. This does not revoke certificates that were already renewed: look for certificates from `authstep-jwk` at step-ca whose serial number is not in AuthStep, and revoke them with `step ca revoke <serial>`.
 - Set inline templates (`options.x509.template`). Use the same CRL URL in both templates and in `crl.idpURL`, or OpenSSL-based verifiers reject the CRL as "different CRL scope":
   - `authstep-jwk`:
     ```json
@@ -178,7 +180,7 @@ With `litestream.enabled`, a sidecar continuously replicates the database to the
 
 ## 5. Client IP in the audit log
 
-Set `trustedProxies` to the CIDRs of your reverse proxies. AuthStep then uses the rightmost `X-Forwarded-For` address that is not a trusted proxy, for the audit log and the per-IP rate limits. Without it, the audit log records the proxy's address.
+Set `trustedProxies` to the CIDRs of your reverse proxies. AuthStep then uses the rightmost `X-Forwarded-For` address that is not a trusted proxy, for the audit log. Without it, the audit log records the proxy's address.
 
 List only the ingress controller's addresses. A whole cluster pod CIDR (k3s default `10.42.0.0/16`) trusts every pod, so any pod can forge its client IP. If you cannot narrow the CIDR, set `networkPolicy.httpFrom` so that only the ingress controller can reach the http port. If your load balancer NATs clients before the ingress controller, the controller itself never sees the real address; preserve it there (e.g. `externalTrafficPolicy: Local` or the PROXY protocol).
 
