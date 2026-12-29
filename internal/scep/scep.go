@@ -282,16 +282,33 @@ func (s *Service) Notify(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	// The step-ca template builds the identity from our challenge response,
-	// so a mismatch means step-ca is misconfigured.
-	uri := certs.DeviceURI(e.ID)
-	if !hasURI(crt, uri) || !slices.Contains(crt.EmailAddresses, e.Email) {
-		s.log.Error("scep certificate does not carry the expected identity; check the step-ca SCEP template",
-			"id", e.ID, "serial", crt.SerialNumber.String(), "want_uri", uri, "want_email", e.Email)
-	}
 	serial := crt.SerialNumber.String()
 	if e.Status == "active" && e.Serial == serial {
 		writeJSON(w, webhookResponse{Allow: true}) // duplicate notification
+		return
+	}
+	// The step-ca template builds the identity from our challenge response, so a
+	// mismatch means the certificate is not the one AuthStep authorized, i.e. a
+	// misconfigured template. Refuse to record it and revoke it at step-ca.
+	uri := certs.DeviceURI(e.ID)
+	if !hasURI(crt, uri) || !slices.Contains(crt.EmailAddresses, e.Email) {
+		s.log.Error("scep certificate does not carry the expected identity; revoking it; check the step-ca SCEP template",
+			"id", e.ID, "serial", serial, "want_uri", uri, "want_email", e.Email)
+		if err := s.store.FailCertificate(r.Context(), e.ID); err != nil && !errors.Is(err, store.ErrNotPending) {
+			s.fail(w, err)
+			return
+		}
+		if err := s.ca.Revoke(r.Context(), serial, 0, "identity does not match the enrolment"); err != nil {
+			s.fail(w, err)
+			return
+		}
+		if err := s.audit.Record(r, owner, audit.CertFailed, e.ID, map[string]any{
+			"method": "scep", "serial": serial, "reason": "identity mismatch",
+		}); err != nil {
+			s.fail(w, err)
+			return
+		}
+		writeJSON(w, webhookResponse{Allow: true})
 		return
 	}
 	err = s.store.ActivateCertificate(r.Context(), e.ID, serial, crt.NotBefore, crt.NotAfter)
