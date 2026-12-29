@@ -199,3 +199,9 @@ If AuthStep stops while step-ca signs a certificate, loses step-ca's answer (aud
 ## 7. Email
 
 Set `smtp.addr` to enable email. Port 465 uses implicit TLS; other ports must offer STARTTLS (plain SMTP is allowed only to localhost, unless you set `smtp.allowPlaintext: true` for a relay without TLS, e.g. on port 25; STARTTLS is still used when offered, and credentials are never sent without TLS). The server certificate may come from a public CA or from your AuthStep root, so an internal relay can use a certificate issued by step-ca. Emails go through a database outbox with retries, so an SMTP outage delays mail but never blocks or undoes an action. Owners get emails when certificates are issued or revoked and before they expire (30, 7 and 1 days); `smtp.adminEmail` gets every audit event.
+
+## 8. Offboarding
+
+Use **Revoke all** on the user's page. It revokes every active certificate and cancels Apple profiles that are not installed yet.
+
+step-ca reports a certificate that it issued to an Apple device only once. If AuthStep does not receive that report, for example during a restart, it does not know the serial number and cannot revoke the certificate. **Revoke all** then lists the affected requests with their device URI (`urn:authstep:device:…`), which is a SAN of the certificate. Find the serial number at step-ca and revoke it there with `step ca revoke <serial>`.

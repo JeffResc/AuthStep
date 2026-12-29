@@ -4,7 +4,7 @@
 <section class="card">
   <div class="card-head">
     <h1>{{.View.Summary.Email}}</h1>
-    {{if .View.HasActive}}<a class="button danger" href="/admin/users/{{pathEscape $sub}}/revoke-all">Revoke all</a>{{end}}
+    {{if .View.CanRevokeAll}}<a class="button danger" href="/admin/users/{{pathEscape $sub}}/revoke-all">Revoke all</a>{{end}}
   </div>
   <p class="muted">{{.View.Summary.Name}} · {{.View.Summary.ActiveCerts}} of {{.View.Summary.Limit}} certificates in use</p>
 
