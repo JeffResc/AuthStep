@@ -5,6 +5,7 @@ const form = document.getElementById("request-form");
 const progress = document.getElementById("progress");
 const errorBox = document.getElementById("error");
 const result = document.getElementById("result");
+const ready = document.getElementById("ready");
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -12,18 +13,18 @@ form.addEventListener("submit", async (event) => {
   form.querySelector("button").disabled = true;
   errorBox.hidden = true;
   try {
-    show(progress, "Reserving your certificate…");
+    progress.textContent = "Reserving your certificate…";
     const reservation = await post("/api/certs", { deviceName });
 
-    show(progress, "Creating your private key…");
+    progress.textContent = "Creating your private key…";
     const keys = await generateKey();
     const csr = await buildCSR(keys, reservation.email, reservation.deviceURI);
 
-    show(progress, "Requesting your certificate…");
+    progress.textContent = "Requesting your certificate…";
     const issued = await post(`/api/certs/${encodeURIComponent(reservation.id)}/csr`, { csr: base64(csr) });
     const certs = [issued.certificate, ...issued.chain].map(pemToDER);
 
-    show(progress, "Packaging your certificate…");
+    progress.textContent = "Packaging your certificate…";
     const pkcs8 = new Uint8Array(await crypto.subtle.exportKey("pkcs8", keys.privateKey));
     const passphrase = generatePassphrase();
     const p12 = await buildPKCS12({ privateKeyPKCS8: pkcs8, certs, friendlyName: deviceName, passphrase });
@@ -37,12 +38,16 @@ form.addEventListener("submit", async (event) => {
     document.getElementById("passphrase").value = passphrase;
 
     form.hidden = true;
-    progress.hidden = true;
+    progress.textContent = "";
     result.hidden = false;
+    // The focused button is now hidden, so move focus to the result.
+    ready.focus();
   } catch (err) {
-    progress.hidden = true;
-    show(errorBox, err.message);
+    progress.textContent = "";
+    errorBox.textContent = err.message;
+    errorBox.hidden = false;
     form.querySelector("button").disabled = false;
+    form.querySelector("button").focus();
   }
 });
 
@@ -60,11 +65,6 @@ async function post(url, body) {
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) throw new Error(data.error || `Request failed (${resp.status}).`);
   return data;
-}
-
-function show(el, text) {
-  el.textContent = text;
-  el.hidden = false;
 }
 
 // application/octet-stream makes iOS Safari save the file to Files. With a

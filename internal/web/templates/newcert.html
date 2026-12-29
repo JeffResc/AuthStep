@@ -11,11 +11,11 @@
     <button type="submit" class="button">Create certificate</button>
   </form>
 
-  <p id="progress" class="muted" hidden></p>
+  <p id="progress" class="muted" role="status"></p>
   <p id="error" class="error" role="alert" hidden></p>
 
   <div id="result" hidden>
-    <p>Your certificate is ready. Download it now: the private key is not stored anywhere else.</p>
+    <p id="ready" tabindex="-1">Your certificate is ready. Download it now: the private key is not stored anywhere else.</p>
 
     <label for="passphrase">Passphrase for the .p12 / .pfx file</label>
     <div class="copy-row">
