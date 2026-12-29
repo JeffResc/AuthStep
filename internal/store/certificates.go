@@ -48,8 +48,11 @@ func (s *Store) ReserveCertificate(ctx context.Context, c Certificate, now, pend
 			SELECT COUNT(*) FROM certificates
 			WHERE user_sub = ? AND (
 				(status = 'active' AND not_after > ?) OR
-				(status IN ('pending', 'issuing') AND created_at > ?))`,
-			c.UserSub, now.Unix(), pendingSince.Unix()).Scan(&used)
+				(status IN ('pending', 'issuing') AND (
+					created_at > ? OR
+					EXISTS (SELECT 1 FROM scep_challenges sc
+						WHERE sc.cert_id = certificates.id AND sc.expires_at > ?))))`,
+			c.UserSub, now.Unix(), pendingSince.Unix(), now.Unix()).Scan(&used)
 		if err != nil {
 			return err
 		}

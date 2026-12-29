@@ -652,6 +652,57 @@ func TestRevokeAllKeepsIssuingEnrolmentTracked(t *testing.T) {
 	}
 }
 
+// A NOTIFYING body larger than the challenge limit, as step-ca sends when a
+// large CSR is enrolled, must still be accepted so the certificate is recorded.
+// Otherwise a client could pad the CSR to drop the notify and obtain a
+// certificate AuthStep never tracks.
+func TestNotifyAcceptsBodyLargerThanChallengeLimit(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	id, challenge := e.enrol(t)
+	post(t, e.svc.Challenge, challengeReq(challenge, "tx-1"))
+
+	raw := issuedCert(t, e.user.Email, certs.DeviceURI(id), 4242)
+	body := map[string]any{
+		"scepTransactionID": "tx-1",
+		"x509Certificate":   map[string]any{"raw": raw},
+		// Padding that pushes the body well past maxChallengeBody but under maxNotifyBody.
+		"scepErrorDescription": strings.Repeat("A", maxChallengeBody+8<<10),
+	}
+	b, _ := json.Marshal(body)
+	if int64(len(b)) <= maxChallengeBody || int64(len(b)) >= maxNotifyBody {
+		t.Fatalf("test body %d bytes must sit between the challenge and notify limits (%d, %d)", len(b), maxChallengeBody, maxNotifyBody)
+	}
+	if code, _, _ := post(t, e.svc.Notify, body); code != http.StatusOK {
+		t.Fatalf("notify with a %d-byte body: %d", len(b), code)
+	}
+	c, err := e.st.CertificateByID(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Status != "active" || c.Serial != "4242" {
+		t.Fatalf("record = %s %q, want active 4242", c.Status, c.Serial)
+	}
+}
+
+// The challenge webhook keeps its tighter limit, so an oversized CSR is
+// rejected at the challenge step rather than later at the notify step.
+func TestChallengeRejectsOversizedBody(t *testing.T) {
+	e := newEnv(t)
+	_, challenge := e.enrol(t)
+	body := map[string]any{
+		"scepChallenge":          challenge,
+		"scepTransactionID":      "tx-1",
+		"x509CertificateRequest": map[string]any{"raw": strings.Repeat("A", maxChallengeBody)},
+	}
+	rec := httptest.NewRecorder()
+	b, _ := json.Marshal(body)
+	e.svc.Challenge(rec, httptest.NewRequest(http.MethodPost, "/", bytes.NewReader(b)))
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("oversized challenge body: got %d, want 400", rec.Code)
+	}
+}
+
 // A certificate whose identity does not match the enrolment (a misconfigured
 // step-ca template) must be refused and revoked, not recorded as active.
 func TestNotifyRejectsMismatchedIdentity(t *testing.T) {
