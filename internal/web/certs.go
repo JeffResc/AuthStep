@@ -31,6 +31,9 @@ type certView struct {
 	// ContinueURL resumes an Apple enrolment whose profile was not downloaded yet.
 	ContinueURL string
 	Revocable   bool
+	// DeviceURI is set for an unconfirmed request, to find its certificate at
+	// step-ca. An administrator can close it.
+	DeviceURI string
 	// Cancelable is an Apple enrolment that has not enrolled yet.
 	Cancelable bool
 }
@@ -44,6 +47,10 @@ func newCertView(c store.Certificate, now time.Time) certView {
 		v.Status, v.StatusClass = "Active", "active"
 	case c.Status == "revoked":
 		v.Status, v.StatusClass = "Revoked", "revoked"
+	case certs.Unconfirmed(c, now):
+		v.Status, v.StatusClass = "Unconfirmed", "failed"
+		v.Note = "AuthStep did not learn whether this certificate was issued. Ask your administrator to check."
+		v.DeviceURI = certs.DeviceURI(c.ID)
 	case c.Status == "issuing":
 		v.Status, v.StatusClass = "Issuing", "waiting"
 		v.Note = "The device is requesting its certificate."
@@ -147,6 +154,14 @@ func (s *Server) issueCert(w http.ResponseWriter, r *http.Request, user store.Us
 	case errors.Is(err, certs.ErrInvalidCSR):
 		s.log.Warn("csr rejected", "sub", user.Sub, "err", err)
 		writeJSONError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, certs.ErrUnconfirmed):
+		uri := certs.DeviceURI(r.PathValue("id"))
+		s.log.Error("step-ca may have issued a certificate that is not recorded", "sub", user.Sub, "device_uri", uri, "err", err)
+		if err := s.audit.Record(r, actor(user), audit.CertUnconfirmed, r.PathValue("id"), map[string]any{"device_uri": uri}); err != nil {
+			s.apiFail(w, r, err)
+			return
+		}
+		writeJSONError(w, http.StatusBadGateway, "The certificate authority did not confirm the request. Start again.")
 	case errors.As(err, &caErr):
 		s.log.Error("step-ca refused to sign", "sub", user.Sub, "status", caErr.Status, "message", caErr.Message)
 		writeJSONError(w, http.StatusBadGateway, "The certificate authority refused the request. Try again later.")

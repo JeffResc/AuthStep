@@ -157,6 +157,41 @@ func (s *Server) revokeFailed(w http.ResponseWriter, r *http.Request, err error)
 	s.renderError(w, r, http.StatusBadGateway, "The certificate authority did not confirm the revocation. Try again.")
 }
 
+// adminCloseUnconfirmed marks a request with an unknown outcome as failed,
+// once an administrator has dealt with it at step-ca. If step-ca still reports
+// a certificate for it later, the SCEP webhook revokes that certificate.
+func (s *Server) adminCloseUnconfirmed(w http.ResponseWriter, r *http.Request, user store.User) {
+	c, err := s.store.CertificateByID(r.Context(), r.PathValue("id"))
+	if errors.Is(err, store.ErrNotFound) {
+		s.renderError(w, r, http.StatusNotFound, "Certificate not found.")
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if certs.Unconfirmed(*c, time.Now()) {
+		err = s.store.FailCertificate(r.Context(), c.ID)
+	} else {
+		err = store.ErrNotPending
+	}
+	if errors.Is(err, store.ErrNotPending) {
+		s.renderError(w, r, http.StatusConflict, "This certificate is not unconfirmed.")
+		return
+	}
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.audit.Record(r, actor(user), audit.CertFailed, c.ID, map[string]any{
+		"method": c.Method, "owner": c.UserSub, "device": c.DeviceName, "reason": "closed by an administrator",
+	}); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	http.Redirect(w, r, adminUserPath(c.UserSub), http.StatusSeeOther)
+}
+
 // ---- Users and limits ----
 
 const limitRange = "The limit must be between 0 and 1000."

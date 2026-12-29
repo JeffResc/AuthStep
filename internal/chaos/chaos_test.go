@@ -48,15 +48,35 @@ func TestCAFailsBeforeSigning(t *testing.T) {
 	e.wantConsistent()
 }
 
+// The CA signs but its answer is lost. Nobody can know the serial, but the
+// admin must be told.
 func TestCASignResponseLost(t *testing.T) {
 	e := startEnv(t)
 	u := e.login("alice")
 	e.ca.set(loseResponse, nil)
 	id := u.mustReserve()
+	r, err := u.issue(bg, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.status != http.StatusBadGateway {
+		t.Errorf("got %d %s, want 502", r.status, r.body)
+	}
+	if s := e.certStatus(id); s != "issuing" {
+		t.Errorf("record is %q, want issuing so that it shows as unconfirmed", s)
+	}
+	if n := len(e.query(`SELECT id FROM audit_log WHERE action = 'cert_unconfirmed' AND target = ?`, id)); n != 1 {
+		t.Errorf("%d cert_unconfirmed audit entries, want 1", n)
+	}
+	// A definite refusal is not flagged.
+	e.ca.set(status(403, `{"message":"no"}`), nil)
+	id = u.mustReserve()
 	if _, err := u.issue(bg, id); err != nil {
 		t.Fatal(err)
 	}
-	knownIssue(t, "orphan-lost-response", e.orphanProblem(id))
+	if s := e.certStatus(id); s != "failed" {
+		t.Errorf("refused record is %q, want failed", s)
+	}
 }
 
 // orphanProblem describes the orphans that record id's issuance left, and
@@ -252,12 +272,29 @@ func TestCrashDuringIssuance(t *testing.T) {
 		t.Fatal("the request survived the crash")
 	}
 	<-e.exited
+	e.exec(`UPDATE certificates SET created_at = created_at - 2*3600`)
 	e.start()
-	problem := e.orphanProblem(id)
-	if problem != "" && strings.Contains(u.get("/").body, "You have no certificates yet.") {
-		problem += "; the home page does not show it"
+
+	// Nobody can know the serial now, but the certificate must not be hidden.
+	if !strings.Contains(u.get("/").body, "Unconfirmed") {
+		t.Error("the owner does not see the unconfirmed certificate")
 	}
-	knownIssue(t, "crash-hides-certificate", problem)
+	admin := e.login("root", "admins")
+	if !strings.Contains(admin.get("/admin/users/alice").body, "urn:authstep:device:"+id) {
+		t.Error("the admin does not see the unconfirmed certificate")
+	}
+	if r := u.post("/admin/certs/"+id+"/close", ""); r.status != http.StatusForbidden {
+		t.Errorf("the owner closed the request: %d", r.status)
+	}
+	if r := admin.post("/admin/certs/"+id+"/close", ""); r.status != http.StatusSeeOther {
+		t.Errorf("close: %d %s", r.status, r.body)
+	}
+	if s := e.certStatus(id); s != "failed" {
+		t.Errorf("the closed record is %q, want failed", s)
+	}
+	if n := len(e.query(`SELECT id FROM audit_log WHERE action = 'cert_failed' AND target = ?`, id)); n != 1 {
+		t.Errorf("%d audit entries for closing it, want 1", n)
+	}
 }
 
 // A rolling update sends SIGTERM. Issuance in progress must finish.

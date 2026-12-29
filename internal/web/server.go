@@ -106,6 +106,7 @@ func New(a *auth.Auth, c *certs.Service, sc *scep.Service, st *store.Store, rec 
 	mux.HandleFunc("POST /admin/users/{sub}/revoke-all", s.requireAdmin(s.adminRevokeAll))
 	mux.HandleFunc("GET /admin/certs/{id}/revoke", s.requireAdmin(s.adminConfirmRevoke))
 	mux.HandleFunc("POST /admin/certs/{id}/revoke", s.requireAdmin(s.adminRevoke))
+	mux.HandleFunc("POST /admin/certs/{id}/close", s.requireAdmin(s.adminCloseUnconfirmed))
 	mux.HandleFunc("GET /admin/audit", s.requireAdmin(s.adminAudit))
 
 	return s.securityHeaders(a.Session(a.CSRF(s.errorPages(mux)))), nil

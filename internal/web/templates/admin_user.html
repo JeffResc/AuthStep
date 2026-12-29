@@ -30,10 +30,19 @@
         {{range .View.Certificates}}
         <tr>
           <td>{{.DeviceName}}</td>
-          <td><span class="status status-{{.StatusClass}}">{{.Status}}</span></td>
+          <td>
+            <span class="status status-{{.StatusClass}}">{{.Status}}</span>
+            {{with .DeviceURI}}<div class="muted small">AuthStep did not learn whether step-ca issued this certificate. Look for <span class="mono">{{.}}</span> at step-ca, revoke the certificate there if it exists, then close this request.</div>{{end}}
+          </td>
           <td>{{.Expires}}</td>
           <td class="mono small">{{.Serial}}</td>
-          <td class="actions">{{if .Revocable}}<a href="/admin/certs/{{pathEscape .ID}}/revoke">Revoke <span class="visually-hidden">{{.DeviceName}}</span></a>{{end}}</td>
+          <td class="actions">{{if .Revocable}}<a href="/admin/certs/{{pathEscape .ID}}/revoke">Revoke <span class="visually-hidden">{{.DeviceName}}</span></a>{{end}}
+            {{- if .DeviceURI}}
+            <form method="post" action="/admin/certs/{{pathEscape .ID}}/close" class="inline-action">
+              <input type="hidden" name="csrf_token" value="{{$.CSRF}}">
+              <button type="submit" class="link danger">Close <span class="visually-hidden">request for {{.DeviceName}}</span></button>
+            </form>
+            {{- end}}</td>
         </tr>
         {{end}}
       </tbody>

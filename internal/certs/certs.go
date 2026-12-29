@@ -28,13 +28,18 @@ const (
 	// ChallengeTTL is how long a downloaded Apple profile can enrol.
 	ChallengeTTL    = 15 * time.Minute
 	DeviceURIPrefix = "urn:authstep:device:"
-	maxDeviceName   = 64
+	// unconfirmedAfter is well past the last moment an enrolment can start
+	// (PendingTTL plus ChallengeTTL) and the time step-ca needs to answer.
+	unconfirmedAfter = time.Hour
+	maxDeviceName    = 64
 )
 
 var (
 	ErrInvalidDeviceName  = errors.New("device name must be 1 to 64 printable characters")
 	ErrReservationExpired = errors.New("this request expired; start again")
 	ErrInvalidCSR         = errors.New("invalid certificate request")
+	// ErrUnconfirmed means step-ca may have signed, but its answer was lost.
+	ErrUnconfirmed = errors.New("step-ca did not confirm whether it issued the certificate")
 )
 
 var oidSubjectAltName = asn1.ObjectIdentifier{2, 5, 29, 17}
@@ -107,8 +112,21 @@ func (s *Service) Issue(ctx context.Context, user store.User, id string, csrDER 
 		return nil, err
 	}
 
+	// Claim the record before step-ca signs. If AuthStep stops before it
+	// records the certificate, the record stays issuing and shows as
+	// unconfirmed, so that the certificate is not forgotten.
+	if err := s.store.ClaimBrowserCertificate(ctx, user.Sub, id, s.now().Add(-PendingTTL)); err != nil {
+		return nil, err
+	}
 	signed, err := s.ca.Sign(ctx, csr.Raw, user.Email, []string{user.Email, uri}, Validity)
+	if err != nil && !ca.Refused(err) {
+		// The record stays issuing, because the certificate may exist.
+		return nil, fmt.Errorf("%w: %w", ErrUnconfirmed, err)
+	}
 	if err != nil {
+		if ferr := s.store.FailCertificate(context.WithoutCancel(ctx), id); ferr != nil {
+			s.log.Error("mark certificate failed", "id", id, "sub", user.Sub, "err", ferr)
+		}
 		return nil, err
 	}
 	serial := signed.Leaf.SerialNumber.String()
@@ -123,6 +141,12 @@ func (s *Service) Issue(ctx context.Context, user store.User, id string, csrDER 
 	}
 	s.log.Info("certificate issued", "id", id, "serial", serial, "sub", user.Sub, "device", rec.DeviceName)
 	return signed, nil
+}
+
+// Unconfirmed reports whether AuthStep never learned the outcome of c's
+// request. step-ca may have issued a certificate that AuthStep cannot revoke.
+func Unconfirmed(c store.Certificate, now time.Time) bool {
+	return c.Status == "issuing" && now.Sub(c.CreatedAt) > unconfirmedAfter
 }
 
 // ValidateCSR accepts only a P-256 CSR whose subject is exactly CN=email and
