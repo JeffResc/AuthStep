@@ -14,6 +14,12 @@ tests:
       - equal: {path: spec.replicas, value: 1}
       - equal: {path: spec.strategy.type, value: Recreate}
 
+  - it: gives requests in progress time to finish on shutdown
+    set:
+      ca: {url: https://ca.example.svc, root: {configMap: root}}
+    asserts:
+      - equal: {path: spec.template.spec.terminationGracePeriodSeconds, value: 45}
+
   - it: uses ca.url and the root ConfigMap when the subchart is disabled
     set:
       ca: {url: https://ca.example.svc, root: {configMap: my-root}}

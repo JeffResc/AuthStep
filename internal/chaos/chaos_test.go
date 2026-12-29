@@ -273,8 +273,11 @@ func TestSIGTERMDrains(t *testing.T) {
 
 func TestSIGTERMWithSlowCA(t *testing.T) {
 	e := startEnv(t)
-	id, _, _ := e.issueAcrossSIGTERM(15 * time.Second) // under the CA client's 30s timeout
-	knownIssue(t, "sigterm-cuts-issuance", e.orphanProblem(id))
+	_, r, err := e.issueAcrossSIGTERM(15 * time.Second) // under the CA client's 30s timeout
+	if err != nil || r.status != http.StatusOK {
+		t.Errorf("issuance was cut off: %v %v", r, err)
+	}
+	e.wantConsistent()
 }
 
 // issueAcrossSIGTERM sends SIGTERM once the CA has signed, and has the CA
