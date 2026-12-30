@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7](https://github.com/JeffResc/AuthStep/compare/authstep-v0.1.6...authstep-v0.1.7) (2026-12-30)
+
+
+### Miscellaneous
+
+* **renovate:** batch non-major updates into one weekly pull request ([96bc492](https://github.com/JeffResc/AuthStep/commit/96bc492ff2c2dae2b2cb173017d5125c5946079d))
+* **renovate:** batch non-major updates into one weekly pull request ([789e9d8](https://github.com/JeffResc/AuthStep/commit/789e9d8adeb0f204764825edd901293722350337))
+
 ## [0.1.6](https://github.com/JeffResc/AuthStep/compare/authstep-v0.1.5...authstep-v0.1.6) (2026-12-29)
 
 
